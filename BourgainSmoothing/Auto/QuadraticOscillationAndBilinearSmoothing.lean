@@ -163,7 +163,7 @@ lemma aux_quadratic_phase_derivWithin (a b u v t : ℝ) (huv : u ≠ v)
   exact h.hasDerivWithinAt.derivWithin (uniqueDiffOn_uIcc huv t ht)
 
 /-- Relates the complexified cutoff derivative within the radius interval to its real derivative. -/
-lemma aux_quadratic_ofReal_derivWithin_eq (χ : ℝ → ℝ) (hχ_smooth : ContDiff ℝ ⊤ χ)
+lemma aux_quadratic_ofReal_derivWithin_eq (χ : ℝ → ℝ) (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ)
     (r t : ℝ) (hr : 0 < r) (ht : t ∈ Set.uIcc (-r) r) :
     derivWithin (fun x : ℝ ↦ (χ x : ℂ)) (Set.uIcc (-r) r) t =
       ((deriv (𝕜 := ℝ) χ t : ℝ) : ℂ) := by
@@ -174,7 +174,7 @@ lemma aux_quadratic_ofReal_derivWithin_eq (χ : ℝ → ℝ) (hχ_smooth : ContD
 /-- Identifies the variation term in van der Corput with the cutoff's global
 `L¹` derivative norm. -/
 lemma aux_quadratic_deriv_norm_interval_eq_eLpNorm_one (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ) :
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ) :
     |∫ t in -supportRadius χ..supportRadius χ,
       ‖derivWithin (fun x : ℝ ↦ (χ x : ℂ))
         (Set.uIcc (-supportRadius χ) (supportRadius χ)) t‖| =
@@ -222,7 +222,7 @@ lemma aux_quadratic_deriv_norm_interval_eq_eLpNorm_one (χ : ℝ → ℝ)
 /-- Applies second-order van der Corput to the quadratic phase for
 `quadraticOscillatoryIntegralEstimate`. -/
 lemma aux_quadratic_vdc_order_two (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (a b : ℝ) (hb : b ≠ 0) :
     ‖∫ t : ℝ, exponential (a * t + b * t ^ 2) * (χ t : ℂ)‖ ≤
       8 * (2 * Real.pi * |b|) ^ (-(1 / 2 : ℝ)) *
@@ -284,7 +284,7 @@ lemma aux_quadratic_vdc_order_two (χ : ℝ → ℝ)
 
 /-- Applies first-order van der Corput when the quadratic coefficient is nonnegative. -/
 lemma aux_quadratic_vdc_order_one_nonneg_b (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (a b : ℝ) (ha : a ≠ 0) (hb : 0 ≤ b)
     (hdom : 4 * supportRadius χ * |b| ≤ |a|) :
     ‖∫ t : ℝ, exponential (a * t + b * t ^ 2) * (χ t : ℂ)‖ ≤
@@ -397,7 +397,7 @@ lemma aux_quadratic_integral_neg_coeff_norm (χ : ℝ → ℝ) (a b : ℝ) :
 /-- Extends the first-order quadratic van der Corput bound to either sign of
 the quadratic coefficient. -/
 lemma aux_quadratic_vdc_order_one (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (a b : ℝ) (ha : a ≠ 0)
     (hdom : 4 * supportRadius χ * |b| ≤ |a|) :
     ‖∫ t : ℝ, exponential (a * t + b * t ^ 2) * (χ t : ℂ)‖ ≤
@@ -452,7 +452,7 @@ lemma aux_quadratic_size_properties (J : Set ℝ) (χ : ℝ → ℝ) :
 
 /-- Supplies the low-frequency `L¹` bound used in `quadraticOscillatoryIntegralEstimate`. -/
 lemma aux_quadratic_integral_trivial_bound (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (a b : ℝ) :
     ‖∫ t : ℝ, exponential (a * t + b * t ^ 2) * (χ t : ℂ)‖ ≤
       (eLpNorm χ (1 : ℝ≥0∞) volume).toReal := by
@@ -641,7 +641,7 @@ C_{\ref{lem:quadratic-oscillatory},\,J,\chi}
 theorem quadraticOscillatoryIntegralEstimate
     (J : Set ℝ) (χ : ℝ → ℝ)
     (_hJ : ∃ jMinus jPlus : ℝ, jMinus ≤ jPlus ∧ J = Set.Icc jMinus jPlus)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (_hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (_hχ_support : tsupport χ ⊆ J) (a b : ℝ) :
     ‖∫ t : ℝ, exponential (a * t + b * t ^ 2) * (χ t : ℂ)‖ ≤
@@ -1278,7 +1278,7 @@ lemma aux_bilinear_fourier_shiftOperator_ae_eq_multiplier
 phase is integrable; used for the two kernels in `bilinearSobolevEstimates`. -/
 lemma aux_bilinear_phaseMul_integrable
     (p : ℝ → ℝ) (hp : Continuous p) (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ) :
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ) :
     Integrable (fun t ↦ exponential (p t) * (χ t : ℂ)) volume := by
   have hχmem : MemLp χ (1 : ℝ≥0∞) volume :=
     hχ_smooth.continuous.memLp_of_hasCompactSupport hχ_compact
@@ -1467,7 +1467,7 @@ branch of `bilinearSobolevEstimates`. -/
 lemma aux_bilinear_branchOne_multiplier_bound
     (J : Set ℝ) (χ : ℝ → ℝ)
     (hJ : ∃ jMinus jPlus : ℝ, jMinus ≤ jPlus ∧ J = Set.Icc jMinus jPlus)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (hχ_support : tsupport χ ⊆ J) (η ξ : ℝ) :
     ‖∫ t : ℝ, exponential (η * t - (η + ξ) * t ^ 2) * (χ t : ℂ)‖ ≤
@@ -1503,7 +1503,7 @@ branch of `bilinearSobolevEstimates`. -/
 lemma aux_bilinear_branchTwo_multiplier_bound
     (J : Set ℝ) (χ : ℝ → ℝ)
     (hJ : ∃ jMinus jPlus : ℝ, jMinus ≤ jPlus ∧ J = Set.Icc jMinus jPlus)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (hχ_support : tsupport χ ⊆ J) (ξ η : ℝ) :
     ‖∫ t : ℝ, exponential (ξ * t + η * t ^ 2) * (χ t : ℂ)‖ ≤
@@ -1655,7 +1655,7 @@ bound required in `bilinearSobolevEstimates`. -/
 lemma aux_bilinear_branchOne_operator_sobolev_bound
     (J : Set ℝ) (χ : ℝ → ℝ)
     (hJ : ∃ jMinus jPlus : ℝ, jMinus ≤ jPlus ∧ J = Set.Icc jMinus jPlus)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (hχ_support : tsupport χ ⊆ J) (ξ : ℝ)
     (G : Lp (α := ℝ) ℂ 2 volume) :
@@ -1692,7 +1692,7 @@ bound required in `bilinearSobolevEstimates`. -/
 lemma aux_bilinear_branchTwo_operator_sobolev_bound
     (J : Set ℝ) (χ : ℝ → ℝ)
     (hJ : ∃ jMinus jPlus : ℝ, jMinus ≤ jPlus ∧ J = Set.Icc jMinus jPlus)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (hχ_support : tsupport χ ⊆ J) (ξ : ℝ)
     (G : Lp (α := ℝ) ℂ 2 volume) :
@@ -1785,7 +1785,7 @@ C_{\ref{prop:bilinear-sobolev},\,J,\chi}
 theorem bilinearSobolevEstimates
     (J : Set ℝ) (χ : ℝ → ℝ)
     (hJ : ∃ jMinus jPlus : ℝ, jMinus ≤ jPlus ∧ J = Set.Icc jMinus jPlus)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (hχ_support : tsupport χ ⊆ J)
     (ξ : ℝ) (f₀ f₁ f₂ : ℝ → ℂ)

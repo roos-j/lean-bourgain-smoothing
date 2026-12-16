@@ -5,12 +5,12 @@ description: Continue this repository's Lean formalization of `blueprint/bluepri
 
 # Autoformalize
 
-Use this skill to continue or repair the formalization represented by this repository's blueprint. Chat instructions override this skill and `meta/Instructions.md`.
+Use this skill to continue or repair the formalization represented by this repository's blueprint. Chat instructions override this skill and `automation/Instructions.md`.
 
 ## Establish the current state
 
-- Work from the repository root. Read `meta/Instructions.md`, `meta/Status.md` when present, the relevant part of `blueprint/blueprint.tex`, existing `BourgainSmoothing/Auto/` sources, and the relevant working-tree diff before editing. Resume existing work and avoid duplicating it. If `meta/Status.md` is absent, initialize it from the scoped manuscript labels in manuscript order before choosing the next `Todo` item.
-- The instruction's relative `../Auto/` work area is this project's `BourgainSmoothing/Auto/`. Put formalization sources there, in the single flat namespace `Auto`. Do not edit other Lean source files, except for the required explicit imports of permanent Auto sources in the top-level module, currently `BourgainSmoothing.lean`.
+- Work from the repository root. Read `automation/Instructions.md`, `automation/Status.md` when present, the relevant part of `blueprint/blueprint.tex`, existing `BourgainSmoothing/Auto/` sources, and the relevant working-tree diff before editing. Resume existing work and avoid duplicating it. If `automation/Status.md` is absent, initialize it from the scoped manuscript labels in manuscript order before choosing the next `Todo` item.
+- The formalization work area is `BourgainSmoothing/Auto/`. Put formalization sources there, in the single flat namespace `Auto`. Do not edit other Lean source files, except for the required explicit imports of permanent Auto sources in the top-level module, currently `BourgainSmoothing.lean`.
 
 ## Organize the formalization
 
@@ -25,7 +25,7 @@ Use this skill to continue or repair the formalization represented by this repos
 - Stay close to the mathematical wording. Add assumptions only when Lean semantics require them, such as measurability or `MemLp`; do so conservatively. Prefer an existing mathlib concept, theorem, or notation when it already expresses the intended content.
 - Define explicit estimate constants as `def C_<lean theorem name> := ...`, preserving recursively specified constants from the manuscript. Implement operators as raw maps between functions unless a linear operator is genuinely intended, state operator properties propositionally, and use `eLpNorm` for Lp norms where possible.
 - Use auxiliary definitions or theorems only when they genuinely help. Prefix them with `aux_`; they are not manuscript entries and need docstrings explaining their role.
-- Ignore LaTeX comments and author annotations. If a definitive mathematical error appears, correct the formalization and record the dated timestamp, `blueprint.tex` source line, and issue in `meta/ErrorReport.md`. Do the same for an unjustifiable displayed constant when a slightly weaker directly proved bound is used. Do not report routine omitted graduate-level details as errors, and do not delay later work for a sharper unused bound.
+- Ignore LaTeX comments and author annotations. If a definitive mathematical error appears, correct the formalization and record the dated timestamp, `blueprint.tex` source line, and issue in `automation/ErrorReport.md`. Do the same for an unjustifiable displayed constant when a slightly weaker directly proved bound is used. Do not report routine omitted graduate-level details as errors, and do not delay later work for a sharper unused bound.
 
 ## Write source-facing documentation
 
@@ -35,7 +35,7 @@ Use this skill to continue or repair the formalization represented by this repos
 
 ## Track progress and synchronize the blueprint
 
-- Maintain `meta/Status.md` continuously. Organize entries by source section and subsection, give every heading a `Lean file: PATH HERE` line, and include every in-scope labeled source definition and theorem -- never `aux_` names.
+- Maintain `automation/Status.md` continuously. Organize entries by source section and subsection, give every heading a `Lean file: PATH HERE` line, and include every in-scope labeled source definition and theorem -- never `aux_` names.
 - Use exactly `\label{manuscript label}: [Status] (Lean: lean name) (Date and time of update)` for each entry. When a source result justifiably maps to several public Lean declarations, use a comma-separated Lean-name list in that position. Definition statuses are only `Todo` and `Completed`; theorem statuses are only `Todo`, `Statement completed`, and `Proof completed`.
 - Mark a theorem `Proof completed` only when it has a sorry-free proof using standard axioms. Fix status inconsistencies when found.
 - Whenever any status entry changes, use `$update-lean-metadata` to synchronize the label-adjacent `\lean{...}` and `\leanok` commands in `blueprint/blueprint.tex`. Do not infer statuses from the existing LaTeX metadata. If that skill finds missing metadata infrastructure or ambiguous adjacency, respect its diagnostic rather than hand-editing LaTeX macros or neighboring labels. Retain the accurate Status update, report metadata synchronization as blocked, and do not claim the two files agree until the infrastructure is repaired.

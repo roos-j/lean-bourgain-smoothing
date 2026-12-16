@@ -3,6 +3,7 @@ import Mathlib.Analysis.Fourier.Convolution
 import Mathlib.MeasureTheory.Function.LpSpace.ContinuousCompMeasurePreserving
 import Mathlib.MeasureTheory.Function.LpSpace.DomAct.Continuous
 import Mathlib.MeasureTheory.Function.AEEqOfIntegral
+import Mathlib.MeasureTheory.Function.AbsolutelyContinuous
 
 /-!
 # Explicit auxiliary cutoffs
@@ -1451,6 +1452,61 @@ lemma aux_continuous_smoothStepDerivative : Continuous aux_smoothStepDerivative 
     exact aux_smoothStepDerivative_eq_clampUnitInterval u]
   exact ((continuous_const.mul aux_continuous_clampUnitInterval).mul
     (continuous_const.sub aux_continuous_clampUnitInterval))
+
+/--
+The polynomial step satisfies
+\[
+s\in C^1(\mathbb R)\cap W^{2,1}_{\mathrm{loc}}(\mathbb R).
+\]
+-/
+theorem smoothStepRegularity :
+    ContDiff ℝ 1 smoothStep ∧
+      ∀ a b : ℝ, AbsolutelyContinuousOnInterval (deriv smoothStep) a b := by
+  have left (x : ℝ) (hx : x ≤ 0) :
+      HasDerivWithinAt smoothStep (aux_smoothStepDerivative x) (Iic 0) x := by
+    rw [aux_smoothStepDerivative, indicator_of_notMem (by simp [not_lt.mpr hx])]
+    exact (hasDerivAt_const x (0 : ℝ)).hasDerivWithinAt.congr_of_mem
+      (fun _ hy ↦ aux_smoothStep_eq_zero_of_nonpos hy) hx
+  have right (x : ℝ) (hx : 1 ≤ x) :
+      HasDerivWithinAt smoothStep (aux_smoothStepDerivative x) (Ici 1) x := by
+    rw [aux_smoothStepDerivative, indicator_of_notMem (by simp [not_lt.mpr hx])]
+    exact (hasDerivAt_const x (1 : ℝ)).hasDerivWithinAt.congr_of_mem
+      (fun _ hy ↦ aux_smoothStep_eq_one_of_one_le hy) hx
+  have middle (x : ℝ) (hx : x ∈ Icc (0 : ℝ) 1) :
+      HasDerivWithinAt smoothStep (aux_smoothStepDerivative x) (Icc 0 1) x := by
+    have hclamp (u : ℝ) (hu : u ∈ Icc (0 : ℝ) 1) : aux_clampUnitInterval u = u := by
+      simp [aux_clampUnitInterval, min_eq_left hu.2, max_eq_right hu.1]
+    have hpoly : HasDerivAt (fun u : ℝ ↦ 3 * u ^ 2 - 2 * u ^ 3)
+        (6 * x * (1 - x)) x := by
+      convert! ((hasDerivAt_pow 2 x).const_mul 3).sub ((hasDerivAt_pow 3 x).const_mul 2) using 1
+      ring
+    rw [aux_smoothStepDerivative_eq_clampUnitInterval, hclamp x hx]
+    apply hpoly.hasDerivWithinAt.congr_of_mem _ hx
+    intro u hu
+    rw [aux_smoothStep_eq_clampUnitInterval, hclamp u hu]
+  have hd (x : ℝ) : HasDerivAt smoothStep (aux_smoothStepDerivative x) x := by
+    rcases lt_trichotomy x 0 with hx | rfl | hx
+    · exact (left x hx.le).hasDerivAt (Iic_mem_nhds hx)
+    · apply ((left 0 le_rfl).union (middle 0 ⟨le_rfl, zero_le_one⟩)).hasDerivAt
+      rw [Iic_union_Icc_eq_Iic zero_le_one]
+      exact Iic_mem_nhds zero_lt_one
+    rcases lt_trichotomy x 1 with hx' | rfl | hx'
+    · exact (middle x ⟨hx.le, hx'.le⟩).hasDerivAt (Icc_mem_nhds hx hx')
+    · apply ((middle 1 ⟨zero_le_one, le_rfl⟩).union (right 1 le_rfl)).hasDerivAt
+      rw [Icc_union_Ici_eq_Ici zero_le_one]
+      exact Ici_mem_nhds zero_lt_one
+    · exact (right x hx'.le).hasDerivAt (Ici_mem_nhds hx')
+  have hderiv : deriv smoothStep = aux_smoothStepDerivative := funext fun x ↦ (hd x).deriv
+  refine ⟨contDiff_one_iff_deriv.mpr ⟨fun x ↦ (hd x).differentiableAt, ?_⟩, ?_⟩
+  · rw [hderiv]
+    exact aux_continuous_smoothStepDerivative
+  · intro a b
+    have hclamp : AbsolutelyContinuousOnInterval aux_clampUnitInterval a b :=
+      ((LipschitzWith.id.min_const 1).const_max 0).lipschitzOnWith.absolutelyContinuousOnInterval
+    have hone : AbsolutelyContinuousOnInterval (fun _ : ℝ ↦ (1 : ℝ)) a b :=
+      (LipschitzWith.const 1).lipschitzOnWith.absolutelyContinuousOnInterval
+    rw [hderiv, funext aux_smoothStepDerivative_eq_clampUnitInterval]
+    exact (hclamp.const_mul 6).mul (hone.sub hclamp)
 
 /-- Continuity of the low-frequency cutoff, used to make its compact support
 available to `dyadicKernelBounds` for \(\label{lem:dyadic-kernel-bounds}\). -/
@@ -4528,7 +4584,9 @@ lemma aux_dyadic_inverseFourier_tail_bound (x : ℝ) (hx : x ≠ 0) :
   rw [aux_inverseFourierTransform_dyadic_eq_phase]
   exact aux_dyadicFourier_tail_norm x hx
 
-lemma test_dyadicCutoff_norm_integral_le_eight :
+/-- The dyadic cutoff has absolute integral at most eight. Fourier inversion
+uses this bound in the uniform estimate for its inverse transform. -/
+lemma aux_dyadicCutoff_norm_integral_le_eight :
     (∫ ξ : ℝ, ‖(dyadicCutoff ξ : ℂ)‖) ≤ 8 := by
   let s : Set ℝ := Set.Icc (-2 : ℝ) 2
   have hs : MeasurableSet s := measurableSet_Icc
@@ -4581,7 +4639,7 @@ lemma aux_dyadic_inverseFourier_uniform_bound (x : ℝ) :
         (fun ξ : ℝ ↦ (dyadicCutoff ξ : ℂ)) x‖ ≤
         ∫ ξ : ℝ, ‖(dyadicCutoff ξ : ℂ)‖ :=
       VectorFourier.norm_fourierIntegral_le_integral_norm 𝐞 volume (-(innerₗ ℝ)) _ x
-    _ ≤ 8 := test_dyadicCutoff_norm_integral_le_eight
+    _ ≤ 8 := aux_dyadicCutoff_norm_integral_le_eight
 
 /-- An auxiliary fact used to prove `dyadicReconstructionAndMultiplierBounds` and
 the manuscript result `\label{lem:dyadic-reconstruction}`. -/
@@ -5882,11 +5940,14 @@ lemma aux_l2Fourier_P_ae_eq_multiplier (f : ℝ → ℂ) (hf : MemLp f 2 volume)
   filter_upwards [hmult] with ξ hξ
   rw [hξ, aux_fourier_scaledDyadicInverseFourierKernel_eq k ξ]
 
-/-- The uniform `Lᵖ` estimate for the annular convolution operator.  This is
-the multiplier-bound part of `dyadicReconstructionAndMultiplierBounds` and
-\(\label{lem:dyadic-reconstruction}\). -/
-lemma aux_eLpNorm_Q_le (f : ℝ → ℂ) (hf : MemLp f 2 volume)
-    (k : ℕ) (p : ℝ≥0∞) (hp : 1 ≤ p) :
+/--
+For every \(1\leq p\leq\infty\),
+\[
+\lVert Q_k f\rVert_p\leq 2^6\lVert f\rVert_p.
+\]
+-/
+theorem dyadicMultiplierBound (k : ℕ) (p : ℝ≥0∞) (hp : 1 ≤ p)
+    (f : ℝ → ℂ) (hf : MemLp f p volume) :
     eLpNorm (Q k f) p volume ≤ 2 ^ 6 * eLpNorm f p volume := by
   unfold Q
   let κ : ℝ → ℂ :=
@@ -5902,20 +5963,22 @@ lemma aux_eLpNorm_Q_le (f : ℝ → ℂ) (hf : MemLp f 2 volume)
     exact aux_eLpNorm_aux_convolution_top_le_of_eLpNorm_one_le κ f hκ (2 ^ 6) hκnorm
   · let : Fact (1 ≤ p) := ⟨hp⟩
     let : Fact (p ≠ ∞) := ⟨hp_top⟩
-    by_cases hfp : MemLp f p volume
-    · calc
-        eLpNorm (aux_convolution κ f) p volume ≤
-            eLpNorm κ 1 volume * eLpNorm f p volume :=
-          aux_eLpNorm_aux_convolution_le_of_memLp_one κ f hκlp hfp
-        _ ≤ 2 ^ 6 * eLpNorm f p volume :=
-          mul_le_mul hκnorm le_rfl bot_le bot_le
-    · have hnorm : eLpNorm f p volume = ∞ := by
-        apply ENNReal.not_lt_top.mp
-        intro hlt
-        apply hfp
-        exact ⟨hf.1, hlt⟩
-      rw [hnorm]
-      simp
+    calc
+      eLpNorm (aux_convolution κ f) p volume ≤ eLpNorm κ 1 volume * eLpNorm f p volume :=
+        aux_eLpNorm_aux_convolution_le_of_memLp_one κ f hκlp hf
+      _ ≤ 2 ^ 6 * eLpNorm f p volume := by gcongr
+
+/-- Applies `dyadicMultiplierBound` to an `L²` input, allowing an infinite
+`Lᵖ` seminorm in the combined statement of `dyadicReconstructionAndMultiplierBounds`. -/
+lemma aux_eLpNorm_Q_le (f : ℝ → ℂ) (hf : MemLp f 2 volume)
+    (k : ℕ) (p : ℝ≥0∞) (hp : 1 ≤ p) :
+    eLpNorm (Q k f) p volume ≤ 2 ^ 6 * eLpNorm f p volume := by
+  by_cases hfp : MemLp f p volume
+  · exact dyadicMultiplierBound k p hp f hfp
+  · have htop : eLpNorm f p volume = ∞ := by
+      apply ENNReal.not_lt_top.mp
+      exact fun hlt ↦ hfp ⟨hf.1, hlt⟩
+    simp [htop]
 
 /-- Compact support makes the low-frequency cutoff integrable; this is the
 low-frequency input to `dyadicReconstructionAndMultiplierBounds` and

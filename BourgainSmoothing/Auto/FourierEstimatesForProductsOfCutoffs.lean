@@ -392,7 +392,7 @@ lemma aux_fourierL1LeFromWeakDerivative
     (g dg : Lp (α := ℝ) ℂ 2 volume)
     (hdg : ∂_{(1 : ℝ)} (Lp.toTemperedDistribution g) = Lp.toTemperedDistribution dg) :
     (eLpNorm (fun ξ : ℝ ↦ (Lp.fourierTransformₗᵢ ℝ ℂ g) ξ)
-      (1 : ℝ≥0∞) volume).toReal ≤ C_fourierL1LeFromH1 g dg := by
+      (1 : ℝ≥0∞) volume) ≤ ENNReal.ofReal (C_fourierL1LeFromH1 g dg) := by
   let F : Lp (α := ℝ) ℂ 2 volume := Lp.fourierTransformₗᵢ ℝ ℂ g
   let G : Lp (α := ℝ) ℂ 2 volume := Lp.fourierTransformₗᵢ ℝ ℂ dg
   let S : Set ℝ := Set.Icc (-1) 1
@@ -499,7 +499,9 @@ lemma aux_fourierL1LeFromWeakDerivative
       fun x ↦ F x := by
     funext x
     simp
-  change (eLpNorm (fun x : ℝ ↦ F x) 1 volume).toReal ≤ C_fourierL1LeFromH1 g dg
+  have hmem : MemLp (fun x : ℝ ↦ F x) 1 volume := hsum ▸ hsmall.add htail
+  apply (ENNReal.le_ofReal_iff_toReal_le hmem.eLpNorm_ne_top
+    (show 0 ≤ C_fourierL1LeFromH1 g dg by unfold C_fourierL1LeFromH1; positivity)).2
   rw [toReal_eLpNorm hF.aestronglyMeasurable]
   calc
     lpNorm (fun x : ℝ ↦ F x) 1 volume =
@@ -528,7 +530,7 @@ theorem fourierL1LeFromH1
     (_hg : MemSobolev (E := ℝ) 1 2 (Lp.toTemperedDistribution g))
     (hdg : ∂_{(1 : ℝ)} (Lp.toTemperedDistribution g) = Lp.toTemperedDistribution dg) :
     (eLpNorm (fun ξ : ℝ ↦ (Lp.fourierTransformₗᵢ ℝ ℂ g) ξ)
-      (1 : ℝ≥0∞) volume).toReal ≤ C_fourierL1LeFromH1 g dg :=
+      (1 : ℝ≥0∞) volume) ≤ ENNReal.ofReal (C_fourierL1LeFromH1 g dg) :=
   aux_fourierL1LeFromWeakDerivative g dg hdg
 
 /-- The raw Fourier integral and its `L²` Plancherel representative agree almost everywhere.
@@ -870,8 +872,8 @@ theorem productCutoffFourierBounds
     ∀ u : ℝ,
       (eLpNorm
           (𝓕 (fun t : ℝ ↦ ((ψ t * ψ (t + u) : ℝ) : ℂ)))
-          (1 : ℝ≥0∞) volume).toReal ≤
-        C_productCutoffFourierBounds ψ := by
+          (1 : ℝ≥0∞) volume) ≤
+        ENNReal.ofReal (C_productCutoffFourierBounds ψ) := by
   intro u
   let f : ℝ → ℂ := fun t ↦ ((ψ t * ψ (t + u) : ℝ) : ℂ)
   let df : ℝ → ℂ := fun t ↦
@@ -894,13 +896,9 @@ theorem productCutoffFourierBounds
   have hweak := aux_weakDerivativeOfContDiffCompact f df hfs hfc hf2 hdf hdf2
   have hfourier := aux_fourierL1LeFromWeakDerivative (hf2.toLp f) (hdf2.toLp df) hweak
   have hraw := aux_l2Fourier_eq_raw_ae f hf1 hf2
-  have hrawnorm :
-      (eLpNorm (𝓕 f) (1 : ℝ≥0∞) volume).toReal =
-        (eLpNorm (fun ξ : ℝ ↦ (Lp.fourierTransformₗᵢ ℝ ℂ hf2.toLp) ξ)
-          (1 : ℝ≥0∞) volume).toReal := by
-    rw [eLpNorm_congr_ae (Filter.EventuallyEq.symm hraw)]
-  rw [show (fun t : ℝ ↦ ((ψ t * ψ (t + u) : ℝ) : ℂ)) = f by rfl]
-  rw [hrawnorm]
+  change eLpNorm (𝓕 f) 1 volume ≤ _
+  rw [eLpNorm_congr_ae (Filter.EventuallyEq.symm hraw)]
+  refine hfourier.trans (ENNReal.ofReal_le_ofReal ?_)
   have hψmem : MemLp ψ (2 : ℝ≥0∞) volume :=
     hψ_smooth.continuous.memLp_of_hasCompactSupport hψ_compact
   have hdermem : MemLp (deriv ψ) (2 : ℝ≥0∞) volume :=
@@ -933,10 +931,8 @@ theorem productCutoffFourierBounds
         rw [ENNReal.toReal_mul]
         norm_num
   calc
-    (eLpNorm (fun ξ : ℝ ↦ (Lp.fourierTransformₗᵢ ℝ ℂ hf2.toLp) ξ)
-        (1 : ℝ≥0∞) volume).toReal ≤
-      Real.sqrt 2 * ‖hf2.toLp f‖ +
-        (Real.sqrt 2 / (2 * Real.pi)) * ‖hdf2.toLp df‖ := hfourier
+    C_fourierL1LeFromH1 (hf2.toLp f) (hdf2.toLp df)
+        = Real.sqrt 2 * ‖hf2.toLp f‖ + (Real.sqrt 2 / (2 * Real.pi)) * ‖hdf2.toLp df‖ := rfl
     _ ≤ Real.sqrt 2 * (eLpNorm ψ (2 : ℝ≥0∞) volume).toReal +
         (Real.sqrt 2 / (2 * Real.pi)) *
           (2 * (eLpNorm (deriv ψ) (2 : ℝ≥0∞) volume).toReal) := by

@@ -216,85 +216,6 @@ lemma aux_low_projection_estimate (σ : ℝ) (hσ : 0 ≤ σ)
       rfl
 
 /-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
-monotonicity of the cutoff transition. -/
-lemma aux_smoothStep_monotoneOn_unit : MonotoneOn smoothStep (Set.Icc (0 : ℝ) 1) := by
-  apply monotoneOn_of_deriv_nonneg (convex_Icc _ _)
-  · exact aux_continuous_smoothStep.continuousOn
-  · intro x hx
-    have hx' : x ∈ Set.Ioo (0 : ℝ) 1 := by simpa using hx
-    exact (aux_smoothStep_differentiableAt_of_ne x (ne_of_gt hx'.1)
-      (ne_of_lt hx'.2)).differentiableWithinAt
-  · intro x hx
-    have hx' : x ∈ Set.Ioo (0 : ℝ) 1 := by simpa using hx
-    rw [aux_smoothStep_deriv_on_Ioo x hx'.1 hx'.2]
-    have hprod : 0 ≤ x * (1 - x) := mul_nonneg hx'.1.le (by linarith [hx'.2])
-    nlinarith
-
-/-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
-global monotonicity needed for dyadic telescoping. -/
-lemma aux_smoothStep_monotone : Monotone smoothStep := by
-  intro x y hxy
-  by_cases hy0 : y ≤ 0
-  · have hx0 : x ≤ 0 := le_trans hxy hy0
-    rw [aux_smoothStep_eq_zero_of_nonpos hx0, aux_smoothStep_eq_zero_of_nonpos hy0]
-  by_cases hx1 : 1 ≤ x
-  · have hy1 : 1 ≤ y := le_trans hx1 hxy
-    rw [aux_smoothStep_eq_one_of_one_le hx1, aux_smoothStep_eq_one_of_one_le hy1]
-  by_cases hx0 : x ≤ 0
-  · rw [aux_smoothStep_eq_zero_of_nonpos hx0]
-    exact (aux_smoothStep_nonneg_le_one y).1
-  by_cases hy1 : 1 ≤ y
-  · rw [aux_smoothStep_eq_one_of_one_le hy1]
-    exact (aux_smoothStep_nonneg_le_one x).2
-  · apply aux_smoothStep_monotoneOn_unit
-    · exact ⟨le_of_not_ge hx0, (lt_of_not_ge hx1).le⟩
-    · exact ⟨le_trans (le_of_not_ge hx0) hxy, (lt_of_not_ge hy1).le⟩
-    · exact hxy
-
-/-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
-nonnegativity of each dyadic cutoff. -/
-lemma aux_dyadicCutoff_nonneg (ξ : ℝ) : 0 ≤ dyadicCutoff ξ := by
-  unfold dyadicCutoff lowFrequencyCutoff
-  have habs : |2 * ξ| = 2 * |ξ| := by
-    rw [abs_mul]
-    norm_num
-  rw [habs]
-  have h : 2 - 2 * |ξ| ≤ 2 - |ξ| := by nlinarith [abs_nonneg ξ]
-  exact sub_nonneg.mpr (aux_smoothStep_monotone h)
-
-/-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
-upper bound for each dyadic cutoff. -/
-lemma aux_dyadicCutoff_le_one (ξ : ℝ) : dyadicCutoff ξ ≤ 1 := by
-  unfold dyadicCutoff lowFrequencyCutoff
-  have h1 := (aux_smoothStep_nonneg_le_one (2 - |ξ|)).2
-  have h2 := (aux_smoothStep_nonneg_le_one (2 - |2 * ξ|)).1
-  linarith
-
-/-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
-square cutoff domination used in telescoping. -/
-lemma aux_dyadicCutoff_sq_le_self (ξ : ℝ) : dyadicCutoff ξ ^ 2 ≤ dyadicCutoff ξ := by
-  have h0 := aux_dyadicCutoff_nonneg ξ
-  have h1 := aux_dyadicCutoff_le_one ξ
-  nlinarith
-
-/-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
-finite square-sum cutoff bound. -/
-lemma aux_dyadicCutoff_finite_square_sum_le_one (N : ℕ) (ξ : ℝ) :
-    ∑ k ∈ Finset.range N, dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) ^ 2 ≤ 1 := by
-  calc
-    ∑ k ∈ Finset.range N, dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) ^ 2 ≤
-        ∑ k ∈ Finset.range N, dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) := by
-      gcongr with k hk
-      exact aux_dyadicCutoff_sq_le_self _
-    _ ≤ 1 := by
-      have htel := aux_dyadic_telescoping N ξ
-      have hleft : 0 ≤ lowFrequencyCutoff ξ :=
-        (aux_smoothStep_nonneg_le_one _).1
-      have hright : lowFrequencyCutoff (ξ / (2 : ℝ) ^ N) ≤ 1 :=
-        (aux_smoothStep_nonneg_le_one _).2
-      linarith
-
-/-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
 Plancherel energy identity for a positive dyadic projection. -/
 lemma aux_positive_projection_energy_eq (f : ℝ → ℂ)
     (hf : MemLp f (2 : ℝ≥0∞) volume) (k : ℕ) :
@@ -417,11 +338,7 @@ lemma aux_pointwise_weighted_projection_energy_bound
           ‖(japaneseBracket ξ ^ (-σ)) • F‖ ^ 2 := by
   let φ : ℝ := dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1))
   let B : ℝ := japaneseBracket ξ
-  have hφnonneg : 0 ≤ φ := aux_dyadicCutoff_nonneg _
   have hBnonneg : 0 ≤ B := Real.sqrt_nonneg _
-  have hBpos : 0 < B := by
-    dsimp [B, japaneseBracket]
-    positivity
   have hpow : B ^ (-2 * σ) = (B ^ (-σ)) ^ 2 := by
     calc
       B ^ (-2 * σ) = B ^ ((-σ) * (2 : ℝ)) := by congr 1 ; ring
@@ -434,24 +351,16 @@ lemma aux_pointwise_weighted_projection_energy_bound
     simpa only [φ, B] using aux_dyadic_weight_bound_sharp σ hσ k ξ hφ
   have hscaled := mul_le_mul_of_nonneg_right hweight
     (mul_nonneg (sq_nonneg φ) (sq_nonneg ‖F‖))
-  have hnormφ : ‖(φ : ℂ) * F‖ = φ * ‖F‖ := by
-    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg hφnonneg]
+  have hnormφ : ‖(φ : ℂ) * F‖ ^ 2 = φ ^ 2 * ‖F‖ ^ 2 := by
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, mul_pow, sq_abs]
   have hnormB : ‖(B ^ (-σ)) • F‖ = B ^ (-σ) * ‖F‖ := by
     rw [norm_smul, Real.norm_eq_abs,
       abs_of_nonneg (Real.rpow_nonneg hBnonneg _)]
-  dsimp [φ, B] at hweight hscaled hnormφ hnormB ⊢
+  change _ * ‖(φ : ℂ) * F‖ ^ 2 ≤ _ * φ ^ 2 * ‖(B ^ (-σ)) • F‖ ^ 2
   rw [hnormφ, hnormB]
-  calc
-    (2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ)) *
-        (dyadicCutoff (ξ / 2 ^ (k + 1)) * ‖F‖) ^ 2 =
-        (2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ)) *
-          (dyadicCutoff (ξ / 2 ^ (k + 1)) ^ 2 * ‖F‖ ^ 2) := by ring
-    _ ≤ ((2 : ℝ) ^ (3 * σ) * japaneseBracket ξ ^ (-2 * σ)) *
-          (dyadicCutoff (ξ / 2 ^ (k + 1)) ^ 2 * ‖F‖ ^ 2) := hscaled
-    _ = (2 : ℝ) ^ (3 * σ) * dyadicCutoff (ξ / 2 ^ (k + 1)) ^ 2 *
-          (japaneseBracket ξ ^ (-σ) * ‖F‖) ^ 2 := by
-      rw [hpow]
-      ring
+  refine hscaled.trans_eq ?_
+  rw [hpow]
+  ring
 
 /-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
 ENNReal version of the pointwise dyadic energy bound. -/
@@ -523,24 +432,47 @@ lemma aux_sobolev_energy_eq_lintegral (σ : ℝ)
       (Lp.fourierTransformₗᵢ ℝ ℂ (hf.toLp f)) ξ)
     (μ := volume) (p := (2 : NNReal)) (by norm_num) using 1 <;> norm_num
 
-/-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
-ENNReal dyadic cutoff square-sum bound. -/
-lemma aux_dyadicCutoff_ennreal_tsum_square_le_one (ξ : ℝ) :
-    ∑' k : ℕ,
-      ENNReal.ofReal (dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) ^ 2) ≤ 1 := by
+/-- At a fixed frequency at most three dyadic annuli overlap. This bounds the
+squared multipliers in `weightedDyadicSquareEstimate`. -/
+lemma aux_dyadicCutoff_tsum_square_le_three (ξ : ℝ) :
+    ∑' k : ℕ, ENNReal.ofReal (dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) ^ 2) ≤ 3 := by
+  classical
+  let φ (k : ℕ) := dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1))
   apply tsum_le_of_sum_le' (by norm_num)
   intro s
-  rw [← ENNReal.ofReal_sum_of_nonneg (fun k hk ↦ sq_nonneg _)]
-  rw [← ENNReal.ofReal_one]
-  apply ENNReal.ofReal_le_ofReal
-  obtain ⟨N, hsN⟩ := Finset.exists_nat_subset_range s
+  let active := s.filter (fun k ↦ φ k ≠ 0)
+  have hannulus {k : ℕ} (hk : k ∈ active) :
+      (2 : ℝ) ^ k ≤ |ξ| ∧ |ξ| ≤ 2 ^ (k + 2) := by
+    simpa using aux_scaled_dyadicCutoff_support (k := k + 1) (by omega)
+      (show dyadicCutoff (ξ / 2 ^ (k + 1)) ≠ 0 from (Finset.mem_filter.mp hk).2)
+  have hcard : active.card ≤ 3 := by
+    by_cases h : active.Nonempty
+    · let first := active.min' h
+      have hfirst := hannulus (active.min'_mem h)
+      have hsub : active ⊆ Finset.Icc first (first + 2) := by
+        intro k hk
+        exact Finset.mem_Icc.mpr ⟨active.min'_le _ hk,
+          (pow_le_pow_iff_right₀ (by norm_num : (1 : ℝ) < 2)).mp ((hannulus hk).1.trans hfirst.2)⟩
+      have hsize := Finset.card_le_card hsub
+      rw [Nat.card_Icc] at hsize
+      omega
+    · simp [Finset.not_nonempty_iff_eq_empty.mp h]
   calc
-    ∑ k ∈ s, dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) ^ 2 ≤
-        ∑ k ∈ Finset.range N, dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) ^ 2 := by
-      apply Finset.sum_le_sum_of_subset_of_nonneg hsN
-      intro k hk hks
-      positivity
-    _ ≤ 1 := aux_dyadicCutoff_finite_square_sum_le_one N ξ
+    ∑ k ∈ s, ENNReal.ofReal (φ k ^ 2) = ∑ k ∈ active, ENNReal.ofReal (φ k ^ 2) := by
+      apply (Finset.sum_subset (Finset.filter_subset ..) ?_).symm
+      intro k hks hk
+      have hz : φ k = 0 := by simpa [active, hks] using hk
+      simp [hz]
+    _ ≤ ∑ k ∈ active, (1 : ℝ≥0∞) := by
+      apply Finset.sum_le_sum
+      intro k _
+      have hφ : |φ k| ≤ 1 := by
+        unfold φ dyadicCutoff lowFrequencyCutoff
+        exact abs_sub_le_of_nonneg_of_le (aux_smoothStep_nonneg_le_one _).1
+          (aux_smoothStep_nonneg_le_one _).2 (aux_smoothStep_nonneg_le_one _).1
+          (aux_smoothStep_nonneg_le_one _).2
+      simpa [sq_abs] using ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (abs_nonneg _) hφ 2)
+    _ ≤ 3 := by simpa using (show (active.card : ℝ≥0∞) ≤ 3 by exact_mod_cast hcard)
 
 /-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
 pointwise ENNReal weighted energy summation. -/
@@ -549,7 +481,7 @@ lemma aux_ennreal_pointwise_tsum_weighted_projection_energy_bound
     ∑' k : ℕ,
       ENNReal.ofReal ((2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ))) *
         ‖(dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) : ℂ) * F‖ₑ ^ (2 : ℕ) ≤
-      ENNReal.ofReal ((2 : ℝ) ^ (3 * σ)) *
+      ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ)) *
         ‖(japaneseBracket ξ ^ (-σ)) • F‖ₑ ^ (2 : ℕ) := by
   let C : ℝ≥0∞ := ENNReal.ofReal ((2 : ℝ) ^ (3 * σ))
   let W : ℝ≥0∞ := ‖(japaneseBracket ξ ^ (-σ)) • F‖ₑ ^ (2 : ℕ)
@@ -569,29 +501,30 @@ lemma aux_ennreal_pointwise_tsum_weighted_projection_energy_bound
       intro k
       rw [mul_assoc]
     _ = C * ((∑' k : ℕ, φsq k) * W) := by rw [ENNReal.tsum_mul_right]
-    _ ≤ C * (1 * W) := by
+    _ ≤ C * (3 * W) := by
       gcongr
-      exact aux_dyadicCutoff_ennreal_tsum_square_le_one ξ
-    _ = ENNReal.ofReal ((2 : ℝ) ^ (3 * σ)) *
+      exact aux_dyadicCutoff_tsum_square_le_three ξ
+    _ = ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ)) *
         ‖(japaneseBracket ξ ^ (-σ)) • F‖ₑ ^ (2 : ℕ) := by
-      simp [C, W]
+      rw [ENNReal.ofReal_mul (by norm_num)]
+      norm_num [C, W, mul_left_comm, mul_assoc]
 
 /-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
-Tonelli transfer of the sharp pointwise estimate. -/
+Tonelli's theorem transfers the pointwise bound from the overlap of at most three annuli. -/
 lemma aux_weighted_dyadic_energy_ennreal_bound
     (σ : ℝ) (hσ : 0 < σ)
     (f : ℝ → ℂ) (hf : MemLp f (2 : ℝ≥0∞) volume) :
     ∑' k : ℕ,
       ENNReal.ofReal ((2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ))) *
         (eLpNorm (P (k + 1) f) (2 : ℝ≥0∞) volume) ^ (2 : ℝ) ≤
-      ENNReal.ofReal ((2 : ℝ) ^ (3 * σ)) *
+      ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ)) *
         (sobolevNorm σ (hf.toLp f)) ^ (2 : ℝ) := by
   let a : ℕ → ℝ≥0∞ := fun k ↦
     ENNReal.ofReal ((2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ)))
   let g : ℕ → ℝ → ℝ≥0∞ := fun k ξ ↦
     a k * ‖(dyadicCutoff (ξ / (2 : ℝ) ^ (k + 1)) : ℂ) *
       aux_l2Fourier f ξ‖ₑ ^ (2 : ℕ)
-  let C : ℝ≥0∞ := ENNReal.ofReal ((2 : ℝ) ^ (3 * σ))
+  let C : ℝ≥0∞ := ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ))
   let W : ℝ → ℝ≥0∞ := fun ξ ↦
     ‖(japaneseBracket ξ ^ (-σ)) • aux_l2Fourier f ξ‖ₑ ^ (2 : ℕ)
   have hgmeas : ∀ k, AEMeasurable (g k) volume := by
@@ -647,7 +580,7 @@ lemma aux_weighted_dyadic_energy_ennreal_bound
     _ = ∫⁻ ξ : ℝ, ∑' k : ℕ, g k ξ := (lintegral_tsum hgmeas).symm
     _ ≤ ∫⁻ ξ : ℝ, C * W ξ := lintegral_mono hpoint
     _ = C * ∫⁻ ξ : ℝ, W ξ := lintegral_const_mul'' C hWmeas
-    _ = ENNReal.ofReal ((2 : ℝ) ^ (3 * σ)) *
+    _ = ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ)) *
         (sobolevNorm σ (hf.toLp f)) ^ (2 : ℝ) := by
       rw [hSob]
 
@@ -666,13 +599,13 @@ lemma aux_weighted_dyadic_energy_toReal_bound
     ∑' k : ℕ,
       (2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ)) *
         (eLpNorm (P (k + 1) f) (2 : ℝ≥0∞) volume).toReal ^ 2 ≤
-      (2 : ℝ) ^ (3 * σ) *
+      3 * (2 : ℝ) ^ (3 * σ) *
         (sobolevNorm σ (hf.toLp f)).toReal ^ 2 := by
   let S : ℝ≥0∞ := sobolevNorm σ (hf.toLp f)
   have hSlt : S < ∞ := by
     dsimp [S]
     exact aux_sobolevNorm_lt_top σ hσ.le (hf.toLp f)
-  have hRne : ENNReal.ofReal ((2 : ℝ) ^ (3 * σ)) * S ^ (2 : ℝ) ≠ ∞ :=
+  have hRne : ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ)) * S ^ (2 : ℝ) ≠ ∞ :=
     ENNReal.mul_ne_top ENNReal.ofReal_ne_top
       (ENNReal.rpow_ne_top_of_nonneg (by norm_num) hSlt.ne)
   have htermne (k : ℕ) :
@@ -687,7 +620,7 @@ lemma aux_weighted_dyadic_energy_toReal_bound
       (∑' k : ℕ,
         ENNReal.ofReal ((2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ))) *
           (eLpNorm (P (k + 1) f) (2 : ℝ≥0∞) volume) ^ (2 : ℝ)).toReal ≤
-        (ENNReal.ofReal ((2 : ℝ) ^ (3 * σ)) * S ^ (2 : ℝ)).toReal :=
+        (ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ)) * S ^ (2 : ℝ)).toReal :=
     ENNReal.toReal_mono hRne hbound
   have htermReal (k : ℕ) :
       (ENNReal.ofReal ((2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ))) *
@@ -697,7 +630,7 @@ lemma aux_weighted_dyadic_energy_toReal_bound
     aux_toReal_ofReal_mul_rpow_two _ (Real.rpow_nonneg (by norm_num) _) _
   rw [ENNReal.tsum_toReal_eq htermne] at hreal
   simp_rw [htermReal] at hreal
-  rw [aux_toReal_ofReal_mul_rpow_two _ (Real.rpow_nonneg (by norm_num) _) S] at hreal
+  rw [aux_toReal_ofReal_mul_rpow_two _ (by positivity) S] at hreal
   exact hreal
 
 /-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
@@ -708,13 +641,13 @@ lemma aux_weighted_dyadic_energy_partial_sum_bound
     ∑ k ∈ Finset.range N,
       (2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ)) *
         (eLpNorm (P (k + 1) f) (2 : ℝ≥0∞) volume).toReal ^ 2 ≤
-      (2 : ℝ) ^ (3 * σ) *
+      3 * (2 : ℝ) ^ (3 * σ) *
         (sobolevNorm σ (hf.toLp f)).toReal ^ 2 := by
   let S : ℝ≥0∞ := sobolevNorm σ (hf.toLp f)
   have hSlt : S < ∞ := by
     dsimp [S]
     exact aux_sobolevNorm_lt_top σ hσ.le (hf.toLp f)
-  have hRne : ENNReal.ofReal ((2 : ℝ) ^ (3 * σ)) * S ^ (2 : ℝ) ≠ ∞ :=
+  have hRne : ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ)) * S ^ (2 : ℝ) ≠ ∞ :=
     ENNReal.mul_ne_top ENNReal.ofReal_ne_top
       (ENNReal.rpow_ne_top_of_nonneg (by norm_num) hSlt.ne)
   have htermne (k : ℕ) :
@@ -749,10 +682,10 @@ lemma aux_weighted_dyadic_energy_partial_sum_bound
         ENNReal.ofReal ((2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ))) *
           (eLpNorm (P (k + 1) f) (2 : ℝ≥0∞) volume) ^ (2 : ℝ)).toReal :=
       ENNReal.toReal_mono hfullne (ENNReal.sum_le_tsum _)
-    _ ≤ (ENNReal.ofReal ((2 : ℝ) ^ (3 * σ)) * S ^ (2 : ℝ)).toReal :=
+    _ ≤ (ENNReal.ofReal (3 * (2 : ℝ) ^ (3 * σ)) * S ^ (2 : ℝ)).toReal :=
       ENNReal.toReal_mono hRne hbound
-    _ = (2 : ℝ) ^ (3 * σ) * S.toReal ^ 2 :=
-      aux_toReal_ofReal_mul_rpow_two _ (Real.rpow_nonneg (by norm_num) _) S
+    _ = 3 * (2 : ℝ) ^ (3 * σ) * S.toReal ^ 2 :=
+      aux_toReal_ofReal_mul_rpow_two _ (by positivity) S
 
 /-- Auxiliary for \label{lem:weighted-dyadic-square} and `weightedDyadicSquareEstimate`:
 summability of the weighted dyadic energy sequence. -/
@@ -788,19 +721,8 @@ theorem weightedDyadicSquareEstimate
           (eLpNorm (P (k + 1) f) (2 : ℝ≥0∞) volume).toReal ^ 2 ≤
         3 * (2 : ℝ) ^ (3 * σ) *
           (sobolevNorm σ (hf_memLp.toLp f)).toReal ^ 2 := by
-  refine ⟨aux_low_projection_estimate σ hσ_pos.le f hf_memLp, ?_⟩
-  calc
-    ∑' k : ℕ,
-        (2 : ℝ) ^ (-2 * σ * ((k + 1 : ℕ) : ℝ)) *
-          (eLpNorm (P (k + 1) f) (2 : ℝ≥0∞) volume).toReal ^ 2 ≤
-        (2 : ℝ) ^ (3 * σ) *
-          (sobolevNorm σ (hf_memLp.toLp f)).toReal ^ 2 :=
-      aux_weighted_dyadic_energy_toReal_bound σ hσ_pos f hf_memLp
-    _ ≤ 3 * (2 : ℝ) ^ (3 * σ) *
-          (sobolevNorm σ (hf_memLp.toLp f)).toReal ^ 2 := by
-      have hC : 0 ≤ (2 : ℝ) ^ (3 * σ) := Real.rpow_nonneg (by norm_num) _
-      have hS : 0 ≤ (sobolevNorm σ (hf_memLp.toLp f)).toReal ^ 2 := sq_nonneg _
-      nlinarith
+  exact ⟨aux_low_projection_estimate σ hσ_pos.le f hf_memLp,
+    aux_weighted_dyadic_energy_toReal_bound σ hσ_pos f hf_memLp⟩
 
 /--
 The exponent \(\sigma_{\mathrm B}=2^{-14}\) in
@@ -829,7 +751,7 @@ theorem geometricSummationConstant :
     norm_num [aux_bourgainSmoothingExponent]
   have htwoσ : 2 * aux_bourgainSmoothingExponent = (1 : ℝ) / 8192 := by
     norm_num [aux_bourgainSmoothingExponent]
-  have hthreeσ : 3 * aux_bourgainSmoothingExponent ≤ (1 : ℝ) / 3 := by
+  have hthreeσ : 3 * aux_bourgainSmoothingExponent ≤ (1 : ℝ) / 4 := by
     norm_num [aux_bourgainSmoothingExponent]
   have hlog : (1 : ℝ) / 2 ≤ Real.log 2 := by
     apply (Real.le_log_iff_exp_le (by norm_num : (0 : ℝ) < 2)).mpr
@@ -838,9 +760,9 @@ theorem geometricSummationConstant :
           (2 + (1 : ℝ) / 2) / (2 - (1 : ℝ) / 2) :=
         Real.exp_le_two_add_div_two_sub (by norm_num) (by norm_num)
       _ ≤ 2 := by norm_num
-  have hnumroot : (2 : ℝ) ^ ((1 : ℝ) / 3) ≤ (4 : ℝ) / 3 := by
+  have hnumroot : (2 : ℝ) ^ ((1 : ℝ) / 4) ≤ (4 : ℝ) / 3 := by
     apply (Real.rpow_le_rpow_iff
-      (Real.rpow_nonneg (by norm_num) _) (by norm_num) (by norm_num : (0 : ℝ) < 3)).mp
+      (Real.rpow_nonneg (by norm_num) _) (by norm_num) (by norm_num : (0 : ℝ) < 4)).mp
     rw [← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2)]
     norm_num [Real.rpow_natCast]
   have hnum : (2 : ℝ) ^ (3 * aux_bourgainSmoothingExponent) ≤ (4 : ℝ) / 3 :=
@@ -915,12 +837,11 @@ Then the interaction size from \(\label{def:main-interaction-data}\) obeys
 \mathcal S(A_0,A_1,A_2,J_\chi;\chi)
 \leq2^2\Sigma_{K,\chi}.
 \]
-The right-hand side is `aux_mainSize (Set.Icc a b) χ`, the exact size
-expression used by the main-theorem constant.
+Here `aux_mainSize (Set.Icc a b) χ` is the quantity \(\Sigma_{K,\chi}\).
 -/
 theorem interactionSizeComparison
     (a b : ℝ) (χ : ℝ → ℝ) (hab : a ≤ b)
-    (_hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (_hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (_hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (_hχ_le_one : ∀ t : ℝ, χ t ≤ 1) :
     sizeParameter ![
       aux_mainInteractionA0 a b,
@@ -928,170 +849,59 @@ theorem interactionSizeComparison
       aux_mainInteractionA2 a b χ,
       aux_mainInteractionJ χ] χ ≤
       (2 : ℝ) ^ 2 * aux_mainSize (Set.Icc a b) χ := by
-  let L : ℝ := intervalLength (Set.Icc a b)
-  let R : ℝ := supportRadius χ
-  let N₁ : ℝ := (eLpNorm χ 1 volume).toReal
-  let N₂ : ℝ := (eLpNorm χ 2 volume).toReal
-  let D₁ : ℝ := (eLpNorm (deriv χ) 1 volume).toReal
-  let D₂ : ℝ := (eLpNorm (deriv χ) 2 volume).toReal
-  let M : ℝ := aux_mainSize (Set.Icc a b) χ
-  let I : Fin 4 → Set ℝ := ![
-    aux_mainInteractionA0 a b,
-    aux_mainInteractionA1 a b χ,
-    aux_mainInteractionA2 a b χ,
-    aux_mainInteractionJ χ]
-  have hL0 : 0 ≤ L := by
-    dsimp [L]
-    exact ENNReal.toReal_nonneg
-  have hR1 : 1 ≤ R := by
-    simpa [R] using aux_u3_one_le_supportRadius χ hχ_compact
-  have hR0 : 0 ≤ R := by linarith
-  have hRleSq : R ≤ R ^ 2 := by
-    have hprod : 0 ≤ R * (R - 1) :=
-      mul_nonneg hR0 (sub_nonneg.mpr hR1)
-    nlinarith
-  have hN₁0 : 0 ≤ N₁ := by
-    dsimp [N₁]
-    exact ENNReal.toReal_nonneg
-  have hN₂0 : 0 ≤ N₂ := by
-    dsimp [N₂]
-    exact ENNReal.toReal_nonneg
-  have hD₁0 : 0 ≤ D₁ := by
-    dsimp [D₁]
-    exact ENNReal.toReal_nonneg
-  have hD₂0 : 0 ≤ D₂ := by
-    dsimp [D₂]
-    exact ENNReal.toReal_nonneg
-  have hMexpand : M = 2 + L + R ^ 2 + N₁ + N₂ + D₁ + D₂ := by
-    rfl
-  have hMbase : 2 + L + R ^ 2 ≤ M := by
-    rw [hMexpand]
-    linarith
-  have hMtwo : 2 ≤ M := by
-    rw [hMexpand]
-    nlinarith [sq_nonneg R]
-  have hMnonneg : 0 ≤ M := by linarith
-  have hMleTwoM : M ≤ 2 * M := by linarith
-  have hRsqleM : R ^ 2 ≤ M := by
-    rw [hMexpand]
-    nlinarith [sq_nonneg R]
-  have hN₁leM : N₁ ≤ M := by
-    rw [hMexpand]
-    nlinarith [sq_nonneg R]
-  have hN₂leM : N₂ ≤ M := by
-    rw [hMexpand]
-    nlinarith [sq_nonneg R]
-  have hD₁leM : D₁ ≤ M := by
-    rw [hMexpand]
-    nlinarith [sq_nonneg R]
-  have hD₂leM : D₂ ≤ M := by
-    rw [hMexpand]
-    nlinarith [sq_nonneg R]
-  have hIcc : ∀ u v : ℝ, u ≤ v → intervalLength (Set.Icc u v) = v - u := by
-    intro u v huv
-    unfold intervalLength
-    rw [Real.volume_Icc, ENNReal.toReal_ofReal (sub_nonneg.mpr huv)]
-  have hA₀len : intervalLength (aux_mainInteractionA0 a b) = L + 2 := by
-    rw [aux_mainInteractionA0, hIcc (a - 1) (b + 1) (by linarith)]
-    dsimp [L]
-    rw [hIcc a b hab]
+  let R := supportRadius χ
+  have hR : 1 ≤ R := aux_u3_one_le_supportRadius χ hχ_compact
+  have hRsq : R ≤ R ^ 2 := le_self_pow₀ hR (by decide)
+  have length_Icc (u v : ℝ) (huv : u ≤ v) : intervalLength (Set.Icc u v) = v - u := by
+    simp [intervalLength, Real.volume_Icc, sub_nonneg.mpr huv]
+  have length_thickened (u v : ℝ) (huv : u ≤ v) :
+      intervalLength (Set.image2 (fun x y : ℝ ↦ x + y) (Set.Icc u v) (Set.Icc (-1) 1)) =
+        v - u + 2 := by
+    rw [intervalAdd u v (-1) 1 huv (by norm_num), length_Icc u v huv,
+      length_Icc (-1) 1 (by norm_num)]
     ring
-  have hA₁len : intervalLength (aux_mainInteractionA1 a b χ) = L + 2 * R + 2 := by
-    have hI₁order : a - R ≤ b + R := by linarith
-    have hadd : intervalLength (aux_mainInteractionA1 a b χ) =
-        intervalLength (Set.Icc (a - R) (b + R)) +
-          intervalLength (Set.Icc (-1 : ℝ) 1) := by
-      simpa [aux_mainInteractionA1, aux_mainInteractionI1, R] using
-        intervalAdd (a - supportRadius χ) (b + supportRadius χ) (-1) 1
-          (by simpa [R] using hI₁order) (by norm_num)
-    have hI₁ : intervalLength (Set.Icc (a - R) (b + R)) = L + 2 * R := by
-      rw [hIcc (a - R) (b + R) hI₁order]
-      dsimp [L]
-      rw [hIcc a b hab]
-      ring
-    have hunit : intervalLength (Set.Icc (-1 : ℝ) 1) = 2 := by
-      calc
-        intervalLength (Set.Icc (-1 : ℝ) 1) = 1 - (-1) := hIcc (-1) 1 (by norm_num)
-        _ = 2 := by ring
-    calc
-      intervalLength (aux_mainInteractionA1 a b χ) =
-          intervalLength (Set.Icc (a - R) (b + R)) +
-            intervalLength (Set.Icc (-1 : ℝ) 1) := by
-        exact hadd
-      _ = L + 2 * R + 2 := by rw [hI₁, hunit]
-  have hA₂len : intervalLength (aux_mainInteractionA2 a b χ) = L + R ^ 2 + 2 := by
-    have hI₂order : a ≤ b + R ^ 2 := by
-      nlinarith [sq_nonneg R]
-    have hadd : intervalLength (aux_mainInteractionA2 a b χ) =
-        intervalLength (Set.Icc a (b + R ^ 2)) +
-          intervalLength (Set.Icc (-1 : ℝ) 1) := by
-      simpa [aux_mainInteractionA2, aux_mainInteractionI2, R] using
-        intervalAdd a (b + supportRadius χ ^ 2) (-1) 1
-          (by simpa [R] using hI₂order) (by norm_num)
-    have hI₂ : intervalLength (Set.Icc a (b + R ^ 2)) = L + R ^ 2 := by
-      rw [hIcc a (b + R ^ 2) hI₂order]
-      dsimp [L]
-      rw [hIcc a b hab]
-      ring
-    have hunit : intervalLength (Set.Icc (-1 : ℝ) 1) = 2 := by
-      calc
-        intervalLength (Set.Icc (-1 : ℝ) 1) = 1 - (-1) := hIcc (-1) 1 (by norm_num)
-        _ = 2 := by ring
-    calc
-      intervalLength (aux_mainInteractionA2 a b χ) =
-          intervalLength (Set.Icc a (b + R ^ 2)) +
-            intervalLength (Set.Icc (-1 : ℝ) 1) := by
-        exact hadd
-      _ = L + R ^ 2 + 2 := by rw [hI₂, hunit]
-  have hJlen : intervalLength (aux_mainInteractionJ χ) = 2 * R := by
-    change intervalLength (Set.Icc (-R) R) = 2 * R
-    rw [hIcc (-R) R (by linarith)]
-    ring
-  have hA₀bound : intervalLength (aux_mainInteractionA0 a b) ≤ 2 * M := by
-    rw [hA₀len]
-    nlinarith [hMbase, sq_nonneg R]
-  have hA₁bound : intervalLength (aux_mainInteractionA1 a b χ) ≤ 2 * M := by
-    rw [hA₁len]
-    nlinarith [hMbase]
-  have hA₂bound : intervalLength (aux_mainInteractionA2 a b χ) ≤ 2 * M := by
-    rw [hA₂len]
-    nlinarith [hMbase]
-  have hJbound : intervalLength (aux_mainInteractionJ χ) ≤ 2 * M := by
-    rw [hJlen]
-    nlinarith [hMbase]
-  have hsup : sSup (Set.range fun i ↦ intervalLength (I i)) ≤ 2 * M := by
-    apply csSup_le
-    · exact ⟨intervalLength (I 0), ⟨0, rfl⟩⟩
-    · intro x hx
-      rcases hx with ⟨i, rfl⟩
-      fin_cases i
-      · simpa [I] using hA₀bound
-      · simpa [I] using hA₁bound
-      · simpa [I] using hA₂bound
-      · simpa [I] using hJbound
-  have hother : max (R ^ 2) (max N₁ (max N₂ (max D₁ D₂))) ≤ 2 * M := by
-    apply max_le
-    · exact hRsqleM.trans hMleTwoM
-    · apply max_le
-      · exact hN₁leM.trans hMleTwoM
-      · apply max_le
-        · exact hN₂leM.trans hMleTwoM
-        · apply max_le
-          · exact hD₁leM.trans hMleTwoM
-          · exact hD₂leM.trans hMleTwoM
-  have hmax : max (sSup (Set.range fun i ↦ intervalLength (I i)))
-      (max (R ^ 2) (max N₁ (max N₂ (max D₁ D₂)))) ≤ 2 * M :=
-    max_le hsup hother
-  change 2 + max (sSup (Set.range fun i ↦ intervalLength (I i)))
-      (max (R ^ 2) (max N₁ (max N₂ (max D₁ D₂)))) ≤ (2 : ℝ) ^ 2 * M
-  nlinarith
-
+  let A : Fin 4 → Set ℝ := ![aux_mainInteractionA0 a b, aux_mainInteractionA1 a b χ,
+    aux_mainInteractionA2 a b χ, aux_mainInteractionJ χ]
+  have hlengths : sSup (Set.range fun i ↦ intervalLength (A i)) ≤ b - a + 2 * R ^ 2 + 2 := by
+    apply csSup_le (Set.range_nonempty _)
+    rintro _ ⟨i, rfl⟩
+    fin_cases i
+    · change intervalLength (Set.Icc (a - 1) (b + 1)) ≤ _
+      rw [length_Icc _ _ (by linarith)]
+      linarith
+    · change intervalLength (Set.image2 _ (Set.Icc (a - R) (b + R)) (Set.Icc (-1) 1)) ≤ _
+      rw [length_thickened _ _ (by linarith)]
+      linarith
+    · change intervalLength (Set.image2 _ (Set.Icc a (b + R ^ 2)) (Set.Icc (-1) 1)) ≤ _
+      rw [length_thickened _ _ (by linarith)]
+      linarith
+    · change intervalLength (Set.Icc (-R) R) ≤ _
+      rw [length_Icc _ _ (by linarith)]
+      linarith
+  have hnorm (f : ℝ → ℝ) (p : ℝ≥0∞) : 0 ≤ (eLpNorm f p volume).toReal :=
+    ENNReal.toReal_nonneg
+  let S := aux_mainSize (Set.Icc a b) χ
+  have hS : 2 ≤ S := by
+    dsimp only [S, aux_mainSize]
+    rw [length_Icc a b hab]
+    linarith only [hab, sq_nonneg (supportRadius χ), hnorm χ 1, hnorm χ 2,
+      hnorm (deriv χ) 1, hnorm (deriv χ) 2]
+  unfold sizeParameter
+  calc
+    2 + _ ≤ 2 + 2 * S := by
+      apply add_le_add_right
+      simp only [max_le_iff, S, aux_mainSize, length_Icc a b hab]
+      refine ⟨hlengths.trans ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+        linarith only [hab, sq_nonneg (supportRadius χ), hnorm χ 1, hnorm χ 2,
+          hnorm (deriv χ) 1, hnorm (deriv χ) 2]
+    _ ≤ 3 * S := by linarith
+    _ ≤ (2 : ℝ) ^ 2 * S := by linarith
 
 /-- Auxiliary for `bourgainTrilinearSmoothing` (`\label{thm:main}`): compares
 the dyadic smoothing constant to the main size expression. -/
 theorem aux_main_dyadic_constant_bound
     (a b : ℝ) (χ : ℝ → ℝ) (hab : a ≤ b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1) :
     C_dyadicL2Smoothing a b χ ≤
       (2 : ℝ) ^ 14 * aux_mainSize (Set.Icc a b) χ ^ 2 := by
@@ -1104,23 +914,10 @@ theorem aux_main_dyadic_constant_bound
   have hI : I ≤ (2 : ℝ) ^ 2 * S := by
     simpa only [I, S] using interactionSizeComparison a b χ hab hχ_smooth hχ_compact
       hχ_nonneg hχ_le_one
-  have hI0 : 0 ≤ I := by
-    have htwo := aux_two_le_sizeParameter_four
-      (aux_mainInteractionA0 a b) (aux_mainInteractionA1 a b χ)
-      (aux_mainInteractionA2 a b χ) (aux_mainInteractionJ χ) χ
-    dsimp only [I]
-    linarith
-  have hS0 : 0 ≤ S := by
-    unfold S aux_mainSize intervalLength
-    have hvol : 0 ≤ (volume (Set.Icc a b)).toReal := ENNReal.toReal_nonneg
-    have hrad : 0 ≤ supportRadius χ ^ 2 := sq_nonneg _
-    have hχ₁ : 0 ≤ (eLpNorm χ 1 volume).toReal := ENNReal.toReal_nonneg
-    have hχ₂ : 0 ≤ (eLpNorm χ 2 volume).toReal := ENNReal.toReal_nonneg
-    have hdχ₁ : 0 ≤ (eLpNorm (deriv χ) 1 volume).toReal := ENNReal.toReal_nonneg
-    have hdχ₂ : 0 ≤ (eLpNorm (deriv χ) 2 volume).toReal := ENNReal.toReal_nonneg
-    linarith
-  have hIsq : I ^ 2 ≤ ((2 : ℝ) ^ 2 * S) ^ 2 :=
-    (sq_le_sq₀ hI0 (by positivity)).mpr hI
+  have hI0 : 0 ≤ I := le_trans (by norm_num : (0 : ℝ) ≤ 2)
+    (aux_two_le_sizeParameter_four (aux_mainInteractionA0 a b) (aux_mainInteractionA1 a b χ)
+      (aux_mainInteractionA2 a b χ) (aux_mainInteractionJ χ) χ)
+  have hIsq := pow_le_pow_left₀ hI0 hI 2
   unfold C_dyadicL2Smoothing
   change (2 : ℝ) ^ 10 * I ^ 2 ≤ (2 : ℝ) ^ 14 * S ^ 2
   calc
@@ -1139,7 +936,7 @@ theorem aux_main_dyadic_exponent (k : ℕ) :
 one positive dyadic frequency contribution. -/
 theorem aux_main_high_frequency_term_bound
     (a b : ℝ) (χ : ℝ → ℝ) (hab : a ≤ b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (f₀ f₁ f₂ : ℝ → ℂ)
     (hf₀ : MemLp f₀ (∞ : ℝ≥0∞) volume)
@@ -1407,7 +1204,7 @@ theorem aux_main_high_frequency_partial_bound
 uniform finite high-frequency partial-form estimate. -/
 theorem aux_main_high_frequency_bound
     (a b : ℝ) (χ : ℝ → ℝ) (hab : a ≤ b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (f₀ f₁ f₂ : ℝ → ℂ)
     (hf₀ : MemLp f₀ (∞ : ℝ≥0∞) volume)
@@ -1420,70 +1217,31 @@ theorem aux_main_high_frequency_bound
         (eLpNorm f₀ (∞ : ℝ≥0∞) volume).toReal *
           (eLpNorm f₁ (2 : ℝ≥0∞) volume).toReal *
             (sobolevNorm aux_bourgainSmoothingExponent (hf₂.toLp f₂)).toReal := by
-  let S : ℝ := aux_mainSize (Set.Icc a b) χ
-  let A : ℝ := (eLpNorm f₀ (∞ : ℝ≥0∞) volume).toReal
-  let B : ℝ := (eLpNorm f₁ (2 : ℝ≥0∞) volume).toReal
-  let H : ℝ := (sobolevNorm aux_bourgainSmoothingExponent (hf₂.toLp f₂)).toReal
-  have hσ : 0 < aux_bourgainSmoothingExponent := by
-    norm_num [aux_bourgainSmoothingExponent]
-  have hEnergyStrong := aux_weighted_dyadic_energy_partial_sum_bound
-    aux_bourgainSmoothingExponent hσ f₂ hf₂ N
-  have hEnergy : ∑ k ∈ Finset.range N,
-      (2 : ℝ) ^ (-2 * aux_bourgainSmoothingExponent * ((k + 1 : ℕ) : ℝ)) *
-        (eLpNorm (P (k + 1) f₂) (2 : ℝ≥0∞) volume).toReal ^ 2 ≤
-      3 * (2 : ℝ) ^ (3 * aux_bourgainSmoothingExponent) * H ^ 2 := by
-    calc
-      ∑ k ∈ Finset.range N,
-          (2 : ℝ) ^ (-2 * aux_bourgainSmoothingExponent * ((k + 1 : ℕ) : ℝ)) *
-            (eLpNorm (P (k + 1) f₂) (2 : ℝ≥0∞) volume).toReal ^ 2 ≤
-          (2 : ℝ) ^ (3 * aux_bourgainSmoothingExponent) * H ^ 2 := by
-        simpa only [H] using hEnergyStrong
-      _ ≤ 3 * (2 : ℝ) ^ (3 * aux_bourgainSmoothingExponent) * H ^ 2 := by
-        have hC : 0 ≤ (2 : ℝ) ^ (3 * aux_bourgainSmoothingExponent) :=
-          Real.rpow_nonneg (by norm_num) _
-        have hHsq : 0 ≤ H ^ 2 := sq_nonneg _
-        nlinarith
-  have hsum : ∑ k ∈ Finset.range N,
-      (2 : ℝ) ^ (-2 * aux_bourgainSmoothingExponent * ((k + 1 : ℕ) : ℝ)) *
-        (eLpNorm (P (k + 1) f₂) (2 : ℝ≥0∞) volume).toReal ≤
-      (2 : ℝ) ^ 8 * H :=
-    aux_main_high_frequency_weighted_sum f₂ H ENNReal.toReal_nonneg N hEnergy
-  have hterm : ∀ k : ℕ,
-      trilinearFormAbs χ f₀ f₁ (P (k + 1) f₂) ≤
-        (2 : ℝ) ^ 14 * S ^ 2 *
-          (2 : ℝ) ^ (-2 * aux_bourgainSmoothingExponent * ((k + 1 : ℕ) : ℝ)) *
-            A * B * (eLpNorm (P (k + 1) f₂) (2 : ℝ≥0∞) volume).toReal := by
-    intro k
-    simpa only [S, A, B] using
-      aux_main_high_frequency_term_bound a b χ hab hχ_smooth hχ_compact
-        hχ_nonneg hχ_le_one f₀ f₁ f₂ hf₀ hf₁ hf₂ hf₀_support k
-  have hpartial := aux_main_high_frequency_partial_bound χ f₀ f₁ f₂ S A B H N
-    ENNReal.toReal_nonneg ENNReal.toReal_nonneg hterm hsum
-  simpa only [S, A, B, H] using hpartial
+  apply aux_main_high_frequency_partial_bound χ f₀ f₁ f₂ _ _ _ _ N
+    ENNReal.toReal_nonneg ENNReal.toReal_nonneg
+  · exact aux_main_high_frequency_term_bound a b χ hab hχ_smooth hχ_compact hχ_nonneg
+      hχ_le_one f₀ f₁ f₂ hf₀ hf₁ hf₂ hf₀_support
+  · apply aux_main_high_frequency_weighted_sum f₂ _ ENNReal.toReal_nonneg
+    have hσ : 0 < aux_bourgainSmoothingExponent := by norm_num [aux_bourgainSmoothingExponent]
+    have hsum := aux_weighted_dyadic_energy_summable _ hσ f₂ hf₂
+    exact (hsum.sum_le_tsum (Finset.range N) (fun k _ ↦ by positivity)).trans
+      (weightedDyadicSquareEstimate _ hσ (by norm_num [aux_bourgainSmoothingExponent]) f₂ hf₂).2
 
 /-- Auxiliary scalar bookkeeping for `bourgainTrilinearSmoothing` (`\label{thm:main}`). -/
 theorem aux_mainSize_norm_one_le (K : Set ℝ) (χ : ℝ → ℝ) :
     (eLpNorm χ (1 : ℝ≥0∞) volume).toReal ≤ aux_mainSize K χ := by
   unfold aux_mainSize intervalLength
-  have hvol : 0 ≤ (volume K).toReal := ENNReal.toReal_nonneg
-  have hrad : 0 ≤ supportRadius χ ^ 2 := sq_nonneg _
-  have hχ₁ : 0 ≤ (eLpNorm χ 1 volume).toReal := ENNReal.toReal_nonneg
-  have hχ₂ : 0 ≤ (eLpNorm χ 2 volume).toReal := ENNReal.toReal_nonneg
-  have hdχ₁ : 0 ≤ (eLpNorm (deriv χ) 1 volume).toReal := ENNReal.toReal_nonneg
-  have hdχ₂ : 0 ≤ (eLpNorm (deriv χ) 2 volume).toReal := ENNReal.toReal_nonneg
-  linarith
+  rw [← sub_nonneg]
+  ring_nf
+  positivity
 
 /-- Auxiliary scalar bookkeeping for `bourgainTrilinearSmoothing` (`\label{thm:main}`). -/
 theorem aux_mainSize_two_le (K : Set ℝ) (χ : ℝ → ℝ) :
     2 ≤ aux_mainSize K χ := by
   unfold aux_mainSize intervalLength
-  have hvol : 0 ≤ (volume K).toReal := ENNReal.toReal_nonneg
-  have hrad : 0 ≤ supportRadius χ ^ 2 := sq_nonneg _
-  have hχ₁ : 0 ≤ (eLpNorm χ 1 volume).toReal := ENNReal.toReal_nonneg
-  have hχ₂ : 0 ≤ (eLpNorm χ 2 volume).toReal := ENNReal.toReal_nonneg
-  have hdχ₁ : 0 ≤ (eLpNorm (deriv χ) 1 volume).toReal := ENNReal.toReal_nonneg
-  have hdχ₂ : 0 ≤ (eLpNorm (deriv χ) 2 volume).toReal := ENNReal.toReal_nonneg
-  linarith
+  rw [← sub_nonneg]
+  ring_nf
+  positivity
 
 /-- Auxiliary numerical constant for the low-frequency contribution to
 `bourgainTrilinearSmoothing` (`\label{thm:main}`). -/
@@ -1659,8 +1417,11 @@ theorem aux_main_from_dyadic_partial_bounds
   have hlim := aux_main_tendsto_trilinearForm_dyadic_partial χ f₀ f₁ f₂
     hχ hf₀ hf₁ hf₂
   have hscalar : 2 * S + (2 : ℝ) ^ 22 * S ^ 2 ≤ (2 : ℝ) ^ 23 * S ^ 2 := by
-    norm_num at hS ⊢
-    nlinarith [sq_nonneg S]
+    calc
+      2 * S + (2 : ℝ) ^ 22 * S ^ 2 ≤ S ^ 2 + 2 ^ 22 * S ^ 2 := by
+        nlinarith [mul_nonneg (sub_nonneg.mpr hS) (show 0 ≤ S by linarith)]
+      _ = ((2 : ℝ) ^ 22 + 1) * S ^ 2 := by ring
+      _ ≤ (2 : ℝ) ^ 23 * S ^ 2 := mul_le_mul_of_nonneg_right (by norm_num) (sq_nonneg _)
   refine le_of_tendsto' hlim.norm (fun N ↦ ?_)
   rw [aux_main_trilinearForm_dyadic_partial_sum χ f₀ f₁ f₂ hχ hf₀ hf₁ hf₂ N]
   change ‖trilinearForm χ f₀ f₁ (P 0 f₂) +

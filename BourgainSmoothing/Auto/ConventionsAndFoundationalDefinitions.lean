@@ -12,7 +12,7 @@ corresponding section of `blueprint/blueprint.tex`.
 noncomputable section
 
 open MeasureTheory Set
-open scoped ENNReal Real FourierTransform
+open scoped SchwartzMap ENNReal Real FourierTransform
 
 namespace Auto
 
@@ -176,6 +176,51 @@ def iteratedMultiplicativeDifference :
       multiplicativeDifference (h 0)
         (iteratedMultiplicativeDifference s (fun i ↦ h i.succ) f)
 
+/-- The Fourier supremum in `uNorm` uses the integral transform on `L¹` and
+the Plancherel transform on its additional `L²` domain. Outside both domains
+the extended value is infinite. -/
+def aux_uniformityFourierSup (f : ℝ → ℂ) : ℝ≥0∞ := by
+  classical
+  exact if Integrable f then eLpNorm (𝓕 f) ∞ volume
+    else if MemLp f 2 volume then eLpNorm (aux_l2Fourier f) ∞ volume
+    else ∞
+
+/-- On integrable inputs the Fourier supremum in `uNorm` is computed by the Fourier integral. -/
+lemma aux_uniformityFourierSup_of_integrable {f : ℝ → ℂ} (hf : Integrable f) :
+    aux_uniformityFourierSup f = eLpNorm (𝓕 f) ∞ volume := by
+  simp [aux_uniformityFourierSup, hf]
+
+/-- The raw Fourier integral gives a lower bound for the supremum used by `uNorm`. -/
+lemma aux_rawFourierSup_le_uniformityFourierSup (f : ℝ → ℂ) :
+    eLpNorm (𝓕 f) ∞ volume ≤ aux_uniformityFourierSup f := by
+  by_cases hf : Integrable f
+  · rw [aux_uniformityFourierSup_of_integrable hf]
+  · have hz : 𝓕 f = 0 := by
+      funext ξ
+      rw [Real.fourier_eq]
+      exact integral_undef ((Real.fourierIntegral_convergent_iff ξ).not.mpr hf)
+    simp [hz]
+
+/-- The Fourier supremum in `uNorm` depends only on the almost-everywhere class. -/
+lemma aux_uniformityFourierSup_congr_ae {f g : ℝ → ℂ} (h : f =ᵐ[volume] g) :
+    aux_uniformityFourierSup f = aux_uniformityFourierSup g := by
+  by_cases hf : Integrable f
+  · rw [aux_uniformityFourierSup_of_integrable hf,
+      aux_uniformityFourierSup_of_integrable (hf.congr h)]
+    congr 1
+    funext ξ
+    rw [Real.fourier_eq, Real.fourier_eq]
+    apply integral_congr_ae
+    filter_upwards [h] with x hx
+    rw [hx]
+  · have hg : ¬ Integrable g := fun h' ↦ hf (h'.congr h.symm)
+    by_cases hf₂ : MemLp f 2 volume
+    · have hg₂ := hf₂.ae_eq h
+      have heq : hf₂.toLp f = hg₂.toLp g := (MemLp.toLp_eq_toLp_iff _ _).mpr h
+      simp [aux_uniformityFourierSup, hf, hg, hf₂, hg₂, aux_l2Fourier, heq]
+    · have hg₂ : ¬ MemLp g 2 volume := fun h' ↦ hf₂ (h'.ae_eq h.symm)
+      simp [aux_uniformityFourierSup, hf, hg, hf₂, hg₂]
+
 /--
 Whenever the right-hand side is finite, define
 \[
@@ -192,11 +237,10 @@ In particular,
 -/
 def uNorm (r : ℕ) (f : ℝ → ℂ) : ℝ≥0∞ :=
   if r = 2 then
-    eLpNorm (𝓕 f) ∞ volume
+    aux_uniformityFourierSup f
   else if 2 < r then
     (∫⁻ h : Fin (r - 2) → ℝ,
-        eLpNorm
-          (𝓕 (iteratedMultiplicativeDifference (r - 2) h f)) ∞ volume) ^
+        aux_uniformityFourierSup (iteratedMultiplicativeDifference (r - 2) h f)) ^
       (1 / ((2 : ℝ) ^ (r - 2)))
   else 0
 
@@ -343,6 +387,172 @@ lemma aux_fourier_linf_conj (f : ℝ → ℂ) :
         (f := fun ξ : ℝ ↦ -ξ) (g := 𝓕 f) (aux_fourier_aestronglyMeasurable f)
         (Measure.measurePreserving_neg volume))
 
+/-- Equality of pointwise moduli of continuous L² operators extends
+from Schwartz inputs by density. -/
+private lemma aux_l2_modulus_eq_of_schwartz
+    (A B : Lp (α := ℝ) ℂ 2 volume → Lp (α := ℝ) ℂ 2 volume)
+    (hA : Continuous A) (hB : Continuous B)
+    (hd : ∀ φ : 𝓢(ℝ, ℂ), ∀ᵐ x ∂volume, ‖A (φ.toLp 2 volume) x‖ = ‖B (φ.toLp 2 volume) x‖)
+    (u : Lp (α := ℝ) ℂ 2 volume) : ∀ᵐ x ∂volume, ‖A u x‖ = ‖B u x‖ := by
+  let N : Lp (α := ℝ) ℂ 2 volume → Lp (α := ℝ) ℝ 2 volume :=
+    lipschitzWith_one_norm.compLp (norm_zero : ‖(0 : ℂ)‖ = 0)
+  have hN : Continuous N := lipschitzWith_one_norm.continuous_compLp _
+  have hcoe (w : Lp (α := ℝ) ℂ 2 volume) : ∀ᵐ x ∂volume, N w x = ‖w x‖ :=
+    lipschitzWith_one_norm.coeFn_compLp _ w
+  have h : N (A u) = N (B u) := by
+    refine (SchwartzMap.denseRange_toLpCLM (E := ℝ) (F := ℂ) (p := 2)
+      ENNReal.ofNat_ne_top).induction_on (p := fun w ↦ N (A w) = N (B w)) u
+        (isClosed_eq (hN.comp hA) (hN.comp hB)) ?_
+    intro φ
+    apply Lp.ext
+    filter_upwards [hcoe (A (φ.toLp 2 volume)), hcoe (B (φ.toLp 2 volume)), hd φ]
+      with x h₁ h₂ h₃ using h₁.trans (h₃.trans h₂.symm)
+  filter_upwards [hcoe (A u), hcoe (B u)] with x h₁ h₂
+  rw [← h₁, ← h₂, h]
+
+/-- Translating an L² input preserves the essential supremum of its Plancherel transform. -/
+lemma aux_l2Fourier_linf_translate (y : ℝ) (f : ℝ → ℂ) (hf : MemLp f 2 volume) :
+    eLpNorm (aux_l2Fourier (fun x ↦ f (x + y))) ∞ volume = eLpNorm (aux_l2Fourier f) ∞ volume := by
+  let T := Lp.compMeasurePreserving (E := ℂ) (p := 2) (· + y) (measurePreserving_add_right volume y)
+  let F := Lp.fourierTransformₗᵢ ℝ ℂ
+  have hT : Continuous T := (Lp.isometry_compMeasurePreserving _).continuous
+  have hd (φ : 𝓢(ℝ, ℂ)) : ∀ᵐ x ∂volume, ‖F (T (φ.toLp 2 volume)) x‖ = ‖F (φ.toLp 2 volume) x‖ := by
+    let ψ : 𝓢(ℝ, ℂ) := φ.compSubConstCLM ℂ (-y)
+    have hψ (x : ℝ) : ψ x = φ (x + y) := by simp [ψ]
+    have htranslate : T (φ.toLp 2 volume) = ψ.toLp 2 volume := by
+      apply Lp.ext
+      filter_upwards [Lp.coeFn_compMeasurePreserving (φ.toLp 2 volume)
+          (measurePreserving_add_right volume y),
+        (measurePreserving_add_right volume y).quasiMeasurePreserving.ae_eq_comp
+          (φ.coeFn_toLp 2 volume),
+        ψ.coeFn_toLp 2 volume] with x h₁ h₂ h₃
+      exact h₁.trans (h₂.trans ((hψ x).symm.trans h₃.symm))
+    rw [htranslate]
+    change ∀ᵐ x ∂volume, ‖(𝓕 (ψ.toLp 2 volume)) x‖ = ‖(𝓕 (φ.toLp 2 volume)) x‖
+    rw [SchwartzMap.toLp_fourier_eq, SchwartzMap.toLp_fourier_eq]
+    filter_upwards [(𝓕 ψ).coeFn_toLp 2 volume, (𝓕 φ).coeFn_toLp 2 volume] with x h₁ h₂
+    rw [h₁, h₂]
+    change ‖𝓕 (ψ : ℝ → ℂ) x‖ = ‖𝓕 (φ : ℝ → ℂ) x‖
+    rw [funext hψ, aux_fourier_translate]
+    simp
+  have hm := aux_l2_modulus_eq_of_schwartz (fun u ↦ F (T u)) F
+    (F.continuous.comp hT) F.continuous hd (hf.toLp f)
+  have ht : MemLp (fun x ↦ f (x + y)) 2 volume :=
+    hf.comp_measurePreserving (measurePreserving_add_right volume y)
+  have heq : T (hf.toLp f) = ht.toLp _ :=
+    Lp.toLp_compMeasurePreserving hf (measurePreserving_add_right volume y)
+  change ∀ᵐ x ∂volume, ‖F (T (hf.toLp f)) x‖ = ‖F (hf.toLp f) x‖ at hm
+  rw [heq] at hm
+  simpa only [aux_l2Fourier, dite_eq_left ht, dite_eq_left hf] using
+    (eLpNorm_congr_norm_ae (p := ∞) hm)
+
+/-- Conjugating an L² input preserves the essential supremum of its Plancherel transform. -/
+lemma aux_l2Fourier_linf_conj (f : ℝ → ℂ) (hf : MemLp f 2 volume) :
+    eLpNorm (aux_l2Fourier (fun x ↦ starRingEnd ℂ (f x))) ∞ volume =
+      eLpNorm (aux_l2Fourier f) ∞ volume := by
+  let C := Complex.conjCLE.toContinuousLinearMap
+  let T := C.compLpL 2 (volume : Measure ℝ)
+  let R := Lp.compMeasurePreserving (E := ℂ) (p := 2) Neg.neg
+    (Measure.measurePreserving_neg (volume : Measure ℝ))
+  let F := Lp.fourierTransformₗᵢ ℝ ℂ
+  have hR : Continuous R := (Lp.isometry_compMeasurePreserving _).continuous
+  have hd (φ : 𝓢(ℝ, ℂ)) :
+      ∀ᵐ x ∂volume, ‖F (T (φ.toLp 2 volume)) x‖ = ‖R (F (φ.toLp 2 volume)) x‖ := by
+    let ψ : 𝓢(ℝ, ℂ) := φ.postcompCLM C
+    have htranslate : T (φ.toLp 2 volume) = ψ.toLp 2 volume := by
+      apply Lp.ext
+      filter_upwards [C.coeFn_compLp (φ.toLp 2 volume), φ.coeFn_toLp 2 volume,
+        ψ.coeFn_toLp 2 volume]
+        with x h₁ h₂ h₃
+      exact h₁.trans ((congrArg C h₂).trans h₃.symm)
+    rw [htranslate]
+    change ∀ᵐ x ∂volume, ‖(𝓕 (ψ.toLp 2 volume)) x‖ = ‖R (𝓕 (φ.toLp 2 volume)) x‖
+    rw [SchwartzMap.toLp_fourier_eq, SchwartzMap.toLp_fourier_eq]
+    filter_upwards [(𝓕 ψ).coeFn_toLp 2 volume,
+      Lp.coeFn_compMeasurePreserving ((𝓕 φ).toLp 2 volume) (Measure.measurePreserving_neg volume),
+      (Measure.measurePreserving_neg volume).quasiMeasurePreserving.ae_eq_comp
+        ((𝓕 φ).coeFn_toLp 2 volume)]
+        with x h₁ h₂ h₃
+    rw [h₁, h₂.trans h₃]
+    change ‖𝓕 (fun x ↦ starRingEnd ℂ (φ x)) x‖ = ‖𝓕 (φ : ℝ → ℂ) (-x)‖
+    rw [aux_fourier_conj]
+    simp
+  have hm := aux_l2_modulus_eq_of_schwartz (fun u ↦ F (T u)) (fun u ↦ R (F u))
+    (F.continuous.comp T.continuous) (hR.comp F.continuous) hd (hf.toLp f)
+  have ht : MemLp (fun x ↦ starRingEnd ℂ (f x)) 2 volume := hf.star
+  have heq : T (hf.toLp f) = ht.toLp _ := by
+    apply Lp.ext
+    filter_upwards [C.coeFn_compLp (hf.toLp f), hf.coeFn_toLp, ht.coeFn_toLp] with x h₁ h₂ h₃
+    exact h₁.trans ((congrArg C h₂).trans h₃.symm)
+  change ∀ᵐ x ∂volume, ‖F (T (hf.toLp f)) x‖ = ‖R (F (hf.toLp f)) x‖ at hm
+  rw [heq] at hm
+  simp only [aux_l2Fourier, dite_eq_left ht, dite_eq_left hf]
+  refine (eLpNorm_congr_norm_ae (p := ∞) hm).trans ?_
+  have hneg := Measure.measurePreserving_neg (volume : Measure ℝ)
+  exact (eLpNorm_congr_ae (Lp.coeFn_compMeasurePreserving _ hneg)).trans
+    (eLpNorm_comp_measurePreserving (Lp.aestronglyMeasurable _) hneg)
+
+/-- Homogeneity of the Fourier supremum on the integral and Plancherel domains. -/
+lemma aux_uniformityFourierSup_smul (a : ℂ) (f : ℝ → ℂ) :
+    aux_uniformityFourierSup (a • f) = ENNReal.ofReal ‖a‖ * aux_uniformityFourierSup f := by
+  by_cases ha : a = 0
+  · subst a
+    have hz : 𝓕 (0 : ℝ → ℂ) = 0 := by simpa only [zero_smul] using aux_fourier_smul 0 f
+    simp [aux_uniformityFourierSup, integrable_zero, hz]
+  by_cases hf : Integrable f
+  · rw [aux_uniformityFourierSup_of_integrable hf,
+      aux_uniformityFourierSup_of_integrable ((integrable_smul_iff ha f).mpr hf),
+      aux_fourier_smul, eLpNorm_const_smul, ofReal_norm]
+  have hna : ¬ Integrable (a • f) := fun h ↦ hf ((integrable_smul_iff ha f).mp h)
+  by_cases hf₂ : MemLp f 2 volume
+  · have ha₂ := hf₂.const_smul a
+    simp only [aux_uniformityFourierSup, hf, hna, hf₂, ha₂, ite_true, ite_false,
+      aux_l2Fourier, dite_true, MemLp.toLp_const_smul, map_smul]
+    rw [eLpNorm_congr_ae (Lp.coeFn_smul _ _), eLpNorm_const_smul, ofReal_norm]
+  · have hna₂ : ¬ MemLp (a • f) 2 volume := fun h ↦ hf₂ (by
+      simpa [smul_smul, ha] using h.const_smul a⁻¹)
+    simp [aux_uniformityFourierSup, hf, hf₂, hna, hna₂, ofReal_norm, ha]
+
+/-- Translation preserves the Fourier supremum on both Fourier domains. -/
+lemma aux_uniformityFourierSup_translate (y : ℝ) (f : ℝ → ℂ) :
+    aux_uniformityFourierSup (fun x ↦ f (x + y)) = aux_uniformityFourierSup f := by
+  have hmem (p : ℝ≥0∞) :
+      MemLp (fun x ↦ f (x + y)) p volume ↔ MemLp f p volume := by
+    constructor
+    · intro h
+      simpa [Function.comp_def] using
+        h.comp_measurePreserving (measurePreserving_add_right volume (-y))
+    · intro h
+      exact h.comp_measurePreserving (measurePreserving_add_right volume y)
+  have hint : Integrable (fun x ↦ f (x + y)) ↔ Integrable f := by
+    simpa only [memLp_one_iff_integrable] using hmem 1
+  by_cases hf : Integrable f
+  · rw [aux_uniformityFourierSup_of_integrable hf,
+      aux_uniformityFourierSup_of_integrable (hint.mpr hf)]
+    exact aux_fourier_linf_translate y f
+  by_cases hf₂ : MemLp f 2 volume
+  · simpa only [aux_uniformityFourierSup, hint, hmem, hf, hf₂, ite_false, ite_true] using
+      aux_l2Fourier_linf_translate y f hf₂
+  · simp only [aux_uniformityFourierSup, hint, hmem, hf, hf₂, ite_false]
+
+/-- Conjugation preserves the Fourier supremum on both Fourier domains. -/
+lemma aux_uniformityFourierSup_conj (f : ℝ → ℂ) :
+    aux_uniformityFourierSup (fun x ↦ starRingEnd ℂ (f x)) = aux_uniformityFourierSup f := by
+  have hmem (p : ℝ≥0∞) :
+      MemLp (fun x ↦ starRingEnd ℂ (f x)) p volume ↔ MemLp f p volume := by
+    change MemLp (star f) p volume ↔ MemLp f p volume
+    exact ⟨fun h ↦ by simpa using h.star, fun h ↦ h.star⟩
+  have hint : Integrable (fun x ↦ starRingEnd ℂ (f x)) ↔ Integrable f := by
+    simpa only [memLp_one_iff_integrable] using hmem 1
+  by_cases hf : Integrable f
+  · rw [aux_uniformityFourierSup_of_integrable hf,
+      aux_uniformityFourierSup_of_integrable (hint.mpr hf)]
+    exact aux_fourier_linf_conj f
+  by_cases hf₂ : MemLp f 2 volume
+  · simpa only [aux_uniformityFourierSup, hint, hmem, hf, hf₂, ite_false, ite_true] using
+      aux_l2Fourier_linf_conj f hf₂
+  · simp only [aux_uniformityFourierSup, hint, hmem, hf, hf₂, ite_false]
+
 /--
 The first multiplicative difference removes the phase of a complex scalar.
 This is an auxiliary algebraic step for `\label{lem:u-invariances}`.
@@ -456,21 +666,34 @@ lemma aux_normSq_pow_enorm (a : ℂ) (s : ℕ) :
   congr 1
   ring
 
-/--
-The Fourier `L^∞` norm after a positive number of multiplicative differences
-has the expected scalar factor.  This is an auxiliary step for
-`\label{lem:u-invariances}`.
--/
-lemma aux_fourier_linf_iterated_smul_succ (s : ℕ) (h : Fin (s + 1) → ℝ)
+/-- The Fourier supremum of a positive-order difference scales by the norm of the
+scalar to the power given by the number of vertices in the difference. -/
+lemma aux_uniformityFourierSup_iterated_smul_succ (s : ℕ) (h : Fin (s + 1) → ℝ)
     (a : ℂ) (f : ℝ → ℂ) :
-    eLpNorm (𝓕 (iteratedMultiplicativeDifference (s + 1) h (a • f))) ∞ volume =
+    aux_uniformityFourierSup (iteratedMultiplicativeDifference (s + 1) h (a • f)) =
       (ENNReal.ofReal ‖a‖) ^ (2 ^ (s + 1)) *
-        eLpNorm (𝓕 (iteratedMultiplicativeDifference (s + 1) h f)) ∞ volume := by
-  rw [aux_iteratedMultiplicativeDifference_smul_succ]
-  rw [aux_fourier_smul]
-  rw [eLpNorm_const_smul]
-  rw [enorm_eq_nnnorm]
-  rw [aux_normSq_pow_enorm]
+        aux_uniformityFourierSup (iteratedMultiplicativeDifference (s + 1) h f) := by
+  rw [aux_iteratedMultiplicativeDifference_smul_succ, aux_uniformityFourierSup_smul,
+    ofReal_norm, enorm_eq_nnnorm, aux_normSq_pow_enorm]
+
+/-- Homogeneity of the extended uniformity quantity, including functions of infinite size. -/
+lemma aux_uNorm_smul (r : ℕ) (hr : 2 ≤ r) (a : ℂ) (f : ℝ → ℂ) :
+    uNorm r (a • f) = ENNReal.ofReal ‖a‖ * uNorm r f := by
+  rcases Nat.eq_or_lt_of_le hr with hr | hr
+  · subst r
+    exact aux_uniformityFourierSup_smul a f
+  obtain ⟨s, rfl⟩ := Nat.exists_eq_add_of_le' (show 3 ≤ r by omega)
+  have hs : s + 3 - 2 = s + 1 := by omega
+  have hne : s + 3 ≠ 2 := by omega
+  have hgt : 2 < s + 3 := by omega
+  simp only [uNorm, ite_eq_right hne, ite_eq_left hgt]
+  rw [hs]
+  simp_rw [aux_uniformityFourierSup_iterated_smul_succ]
+  rw [lintegral_const_mul' _ _ (by simp), ENNReal.mul_rpow_of_nonneg _ _ (by positivity),
+    ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
+  have hpow : ((2 ^ (s + 1) : ℕ) : ℝ) * (1 / ((2 : ℝ) ^ (s + 1))) = 1 := by
+    norm_num [Nat.cast_pow]
+  rw [hpow, ENNReal.rpow_one]
 
 /--
 Let `r≥2`, `a∈\mathbb C`, `y∈\mathbb R`, and let `f` have finite `u^r`
@@ -488,55 +711,15 @@ theorem uNormInvariances (r : ℕ) (hr : 2 ≤ r) (a : ℂ) (y : ℝ) (f : ℝ �
     uNorm r (a • f) = ENNReal.ofReal ‖a‖ * uNorm r f ∧
       uNorm r (fun x ↦ f (x + y)) = uNorm r f ∧
         uNorm r (fun x ↦ starRingEnd ℂ (f x)) = uNorm r f := by
+  refine ⟨aux_uNorm_smul r hr a f, ?_⟩
   rcases Nat.eq_or_lt_of_le hr with hr | hr
   · subst r
-    constructor
-    · simp only [uNorm]
-      rw [aux_fourier_smul, eLpNorm_const_smul]
-      simp
-    constructor
-    · simp only [uNorm]
-      exact aux_fourier_linf_translate y f
-    · simp only [uNorm]
-      exact aux_fourier_linf_conj f
-  have hr3 : 3 ≤ r := by omega
-  obtain ⟨s, rfl⟩ := Nat.exists_eq_add_of_le' hr3
-  have hs : s + 3 - 2 = s + 1 := by omega
-  have hne : s + 3 ≠ 2 := by omega
-  have hgt : 2 < s + 3 := by omega
+    exact ⟨aux_uniformityFourierSup_translate y f, aux_uniformityFourierSup_conj f⟩
+  have hne : r ≠ 2 := ne_of_gt hr
+  simp only [uNorm, ite_eq_right hne, ite_eq_left hr]
   constructor
-  · simp only [uNorm, ite_eq_right hne, ite_eq_left hgt]
-    rw [hs]
-    have hpoint (h : Fin (s + 1) → ℝ) :
-        eLpNorm (𝓕 (iteratedMultiplicativeDifference (s + 1) h (a • f))) ∞ volume =
-          (ENNReal.ofReal ‖a‖) ^ (2 ^ (s + 1) : ℕ) *
-            eLpNorm (𝓕 (iteratedMultiplicativeDifference (s + 1) h f)) ∞ volume :=
-      aux_fourier_linf_iterated_smul_succ s h a f
-    simp_rw [hpoint]
-    rw [lintegral_const_mul' _ _ (by simp)]
-    rw [ENNReal.mul_rpow_of_nonneg _ _ (by positivity)]
-    have hroot : ((ENNReal.ofReal ‖a‖) ^ (2 ^ (s + 1) : ℕ)) ^
-        (1 / ((2 : ℝ) ^ (s + 1))) = ENNReal.ofReal ‖a‖ := by
-      rw [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
-      have hpow : ((2 ^ (s + 1) : ℕ) : ℝ) * (1 / ((2 : ℝ) ^ (s + 1))) = 1 := by
-        norm_num [Nat.cast_pow]
-      rw [hpow, ENNReal.rpow_one]
-    rw [hroot]
-  constructor
-  · simp only [uNorm, ite_eq_right hne, ite_eq_left hgt]
-    rw [hs]
-    congr 1
-    apply lintegral_congr
-    intro h
-    rw [aux_iteratedMultiplicativeDifference_translate (s + 1) h y f,
-      aux_fourier_linf_translate]
-  · simp only [uNorm, ite_eq_right hne, ite_eq_left hgt]
-    rw [hs]
-    congr 1
-    apply lintegral_congr
-    intro h
-    rw [aux_iteratedMultiplicativeDifference_conj (s + 1) h f,
-      aux_fourier_linf_conj]
+  · simp_rw [aux_iteratedMultiplicativeDifference_translate, aux_uniformityFourierSup_translate]
+  · simp_rw [aux_iteratedMultiplicativeDifference_conj, aux_uniformityFourierSup_conj]
 
 /--
 For every `f∈L^2(\mathbb R)`,

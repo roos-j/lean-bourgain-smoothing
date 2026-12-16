@@ -9,8 +9,8 @@ Formalization of the labeled theorem in the introduction of
 
 noncomputable section
 
-open MeasureTheory Set
-open scoped ENNReal Real FourierTransform
+open MeasureTheory
+open scoped ContDiff
 
 namespace Auto
 
@@ -65,46 +65,30 @@ C_{\ref{thm:main},\,K,\chi}
 theorem bourgainTrilinearSmoothing
     (K : Set ℝ) (hK : ∃ a b : ℝ, a ≤ b ∧ K = Set.Icc a b)
     (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ ∞ χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (f₀ f₁ f₂ : ℝ → ℂ)
-    (hf₀_memLp : MemLp f₀ (∞ : ℝ≥0∞) volume)
-    (hf₁_memLp : MemLp f₁ (2 : ℝ≥0∞) volume)
-    (hf₂_memLp : MemLp f₂ (2 : ℝ≥0∞) volume)
+    (hf₀_memLp : MemLp f₀ ⊤ volume)
+    (hf₁_memLp : MemLp f₁ 2 volume)
+    (hf₂_memLp : MemLp f₂ 2 volume)
     (hf₀_support : ∀ᵐ x ∂volume, x ∉ K → f₀ x = 0) :
     trilinearFormAbs χ f₀ f₁ f₂ ≤
       C_bourgainTrilinearSmoothing K χ *
-        (eLpNorm f₀ (∞ : ℝ≥0∞) volume).toReal *
-          (eLpNorm f₁ (2 : ℝ≥0∞) volume).toReal *
+        (eLpNorm f₀ ⊤ volume).toReal *
+          (eLpNorm f₁ 2 volume).toReal *
             (sobolevNorm ((2 : ℝ) ^ (-14 : ℤ)) (hf₂_memLp.toLp f₂)).toReal := by
   rcases hK with ⟨a, b, hab, rfl⟩
-  have hχ_memLp : MemLp χ (1 : ℝ≥0∞) volume :=
+  have hχ_memLp : MemLp χ 1 volume :=
     hχ_smooth.continuous.memLp_of_hasCompactSupport hχ_compact
   have hχ : Integrable (fun t : ℝ ↦ (χ t : ℂ)) :=
     memLp_one_iff_integrable.mp hχ_memLp.ofReal
-  let S : ℝ := aux_mainSize (Set.Icc a b) χ
-  let A : ℝ := (eLpNorm f₀ (∞ : ℝ≥0∞) volume).toReal
-  let B : ℝ := (eLpNorm f₁ (2 : ℝ≥0∞) volume).toReal
-  let H : ℝ := (sobolevNorm aux_bourgainSmoothingExponent (hf₂_memLp.toLp f₂)).toReal
-  have hS : 2 ≤ S := by
-    simpa only [S] using aux_mainSize_two_le (Set.Icc a b) χ
-  have hABH : 0 ≤ A * B * H := by
-    dsimp only [A, B, H]
-    positivity
-  have hLow : trilinearFormAbs χ f₀ f₁ (P 0 f₂) ≤ 2 * S * A * B * H := by
-    simpa only [S, A, B, H] using
-      aux_main_low_frequency_bound (Set.Icc a b) χ f₀ f₁ f₂ hχ_memLp
-        hf₀_memLp hf₁_memLp hf₂_memLp
-  have hHigh : ∀ N : ℕ, ∑ k ∈ Finset.range N,
-      trilinearFormAbs χ f₀ f₁ (P (k + 1) f₂) ≤
-        (2 : ℝ) ^ 22 * S ^ 2 * A * B * H := by
-    intro N
-    simpa only [S, A, B, H] using
-      aux_main_high_frequency_bound a b χ hab hχ_smooth hχ_compact hχ_nonneg hχ_le_one
-        f₀ f₁ f₂ hf₀_memLp hf₁_memLp hf₂_memLp hf₀_support N
-  have hmain := aux_main_from_dyadic_partial_bounds χ f₀ f₁ f₂ hχ
-    hf₀_memLp hf₁_memLp hf₂_memLp S A B H hS hABH hLow hHigh
-  simpa only [C_bourgainTrilinearSmoothing, S, A, B, H,
-    aux_bourgainSmoothingExponent] using hmain
+  unfold C_bourgainTrilinearSmoothing
+  apply aux_main_from_dyadic_partial_bounds χ f₀ f₁ f₂ hχ hf₀_memLp hf₁_memLp hf₂_memLp
+  · exact aux_mainSize_two_le (Set.Icc a b) χ
+  · positivity
+  · exact aux_main_low_frequency_bound (Set.Icc a b) χ f₀ f₁ f₂ hχ_memLp
+      hf₀_memLp hf₁_memLp hf₂_memLp
+  · exact aux_main_high_frequency_bound a b χ hab hχ_smooth hχ_compact hχ_nonneg hχ_le_one
+      f₀ f₁ f₂ hf₀_memLp hf₁_memLp hf₂_memLp hf₀_support
 
 end Auto

@@ -98,7 +98,7 @@ The datum \(\mathfrak D_{K,\chi}\) from
 -/
 theorem mainInteractionDataAdmissible
     (a b : ℝ) (χ : ℝ → ℝ) (hab : a ≤ b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1) :
     ∃ D : AdmissibleSupportData,
       aux_admissibleSupportDataToInteractionData D = mainInteractionData a b χ := by
@@ -175,9 +175,7 @@ theorem trilinearFormSpatialLocalization
     (a b : ℝ) (χ : ℝ → ℝ) (_hab : a ≤ b)
     (hχ_compact : HasCompactSupport χ)
     (f₀ f₁ f₂ : ℝ → ℂ)
-    (hf₀_support : ∀ᵐ x ∂volume, x ∉ Set.Icc a b → f₀ x = 0)
-    (_h_integrable : Integrable (fun p : ℝ × ℝ ↦
-      f₀ p.1 * f₁ (p.1 + p.2) * f₂ (p.1 + p.2 ^ 2) * (χ p.2 : ℂ))) :
+    (hf₀_support : ∀ᵐ x ∂volume, x ∉ Set.Icc a b → f₀ x = 0) :
     trilinearForm χ f₀ f₁ f₂ =
       trilinearForm χ f₀
         (fun x ↦ (spatialCutoff (a - supportRadius χ) (b + supportRadius χ) x : ℂ) * f₁ x)
@@ -3153,15 +3151,8 @@ lemma aux_localizedNegativeSobolev_highFrequency
     aux_scaledInverseFourierKernel (fun ξ ↦ (annularCutoff ξ : ℂ)) k
   have hκlp : MemLp κ 1 volume := by
     simpa [κ] using aux_scaledAnnularInverseFourierKernel_memLp_one k
-  have hκ : Integrable κ volume := memLp_one_iff_integrable.mp hκlp
-  have hκnorm : eLpNorm κ 1 volume ≤ 2 ^ 6 := by
-    simpa [κ] using aux_eLpNorm_scaledAnnularInverseFourierKernel_one_le k
-  have hQbound : eLpNorm (Q k g) (∞ : ℝ≥0∞) volume ≤
-      (2 : ℝ≥0∞) ^ 6 * eLpNorm g (∞ : ℝ≥0∞) volume := by
-    change eLpNorm (aux_convolution κ g) (∞ : ℝ≥0∞) volume ≤ _
-    exact aux_eLpNorm_aux_convolution_top_le_of_eLpNorm_one_le κ g hκ (2 ^ 6) hκnorm
+  have hQbound := dyadicMultiplierBound k ⊤ le_top g hg_memLp
   have hQmeas : AEStronglyMeasurable (Q k g) volume := by
-    change AEStronglyMeasurable (aux_convolution κ g) volume
     change AEStronglyMeasurable (fun x : ℝ ↦ ∫ t : ℝ, κ t * g (x - t)) volume
     exact (hκlp.aestronglyMeasurable.convolution_integrand
       (ContinuousLinearMap.mul ℂ ℂ) hg_memLp.aestronglyMeasurable).integral_prod_right'
@@ -3169,15 +3160,8 @@ lemma aux_localizedNegativeSobolev_highFrequency
     apply ENNReal.mul_ne_top
     · norm_num
     · exact hg_memLp.eLpNorm_ne_top
-  have hQmem : MemLp (Q k g) (∞ : ℝ≥0∞) volume := by
-    refine memLp_top_of_bound hQmeas
-      ((2 : ℝ≥0∞) ^ 6 * eLpNorm g (∞ : ℝ≥0∞) volume).toReal ?_
-    filter_upwards [enorm_ae_le_eLpNormEssSup (Q k g) volume] with x hx
-    have hx' : ENNReal.ofReal ‖Q k g x‖ ≤
-        (2 : ℝ≥0∞) ^ 6 * eLpNorm g (∞ : ℝ≥0∞) volume := by
-      rw [ofReal_norm]
-      exact hx.trans hQbound
-    exact (ENNReal.ofReal_le_iff_le_toReal hQtop).mp hx'
+  have hQmem : MemLp (Q k g) ⊤ volume :=
+    ⟨hQmeas, hQbound.trans_lt (lt_top_iff_ne_top.mpr hQtop)⟩
   have hQreal : (eLpNorm (Q k g) (∞ : ℝ≥0∞) volume).toReal ≤
       ((2 : ℝ≥0∞) ^ 6 * eLpNorm g (∞ : ℝ≥0∞) volume).toReal :=
     ENNReal.toReal_mono hQtop hQbound
@@ -3449,7 +3433,7 @@ C_{\ref{prop:dyadic-linfty-decay},\,K,\chi}
 -/
 theorem dyadicLInfinityDecay
     (a b : ℝ) (χ : ℝ → ℝ) (hab : a ≤ b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (k : ℕ) (hk : 1 ≤ k)
     (f₀ f₁ g : ℝ → ℂ)
@@ -3467,15 +3451,8 @@ theorem dyadicLInfinityDecay
     aux_scaledInverseFourierKernel (fun ξ ↦ (annularCutoff ξ : ℂ)) k
   have hκlp : MemLp κ 1 volume := by
     simpa [κ] using aux_scaledAnnularInverseFourierKernel_memLp_one k
-  have hκ : Integrable κ volume := memLp_one_iff_integrable.mp hκlp
-  have hκnorm : eLpNorm κ 1 volume ≤ 2 ^ 6 := by
-    simpa [κ] using aux_eLpNorm_scaledAnnularInverseFourierKernel_one_le k
-  have hQbound : eLpNorm (Q k g) (∞ : ℝ≥0∞) volume ≤
-      (2 : ℝ≥0∞) ^ 6 * eLpNorm g (∞ : ℝ≥0∞) volume := by
-    change eLpNorm (aux_convolution κ g) (∞ : ℝ≥0∞) volume ≤ _
-    exact aux_eLpNorm_aux_convolution_top_le_of_eLpNorm_one_le κ g hκ (2 ^ 6) hκnorm
+  have hQbound := dyadicMultiplierBound k ⊤ le_top g hg_memLp
   have hQmeas : AEStronglyMeasurable (Q k g) volume := by
-    change AEStronglyMeasurable (aux_convolution κ g) volume
     change AEStronglyMeasurable (fun x : ℝ ↦ ∫ t : ℝ, κ t * g (x - t)) volume
     exact (hκlp.aestronglyMeasurable.convolution_integrand
       (ContinuousLinearMap.mul ℂ ℂ) hg_memLp.aestronglyMeasurable).integral_prod_right'
@@ -3483,15 +3460,8 @@ theorem dyadicLInfinityDecay
     apply ENNReal.mul_ne_top
     · norm_num
     · exact hg_memLp.eLpNorm_ne_top
-  have hQmem : MemLp (Q k g) (∞ : ℝ≥0∞) volume := by
-    refine memLp_top_of_bound hQmeas
-      ((2 : ℝ≥0∞) ^ 6 * eLpNorm g (∞ : ℝ≥0∞) volume).toReal ?_
-    filter_upwards [enorm_ae_le_eLpNormEssSup (Q k g) volume] with x hx
-    have hx' : ENNReal.ofReal ‖Q k g x‖ ≤
-        (2 : ℝ≥0∞) ^ 6 * eLpNorm g (∞ : ℝ≥0∞) volume := by
-      rw [ofReal_norm]
-      exact hx.trans hQbound
-    exact (ENNReal.ofReal_le_iff_le_toReal hQtop).mp hx'
+  have hQmem : MemLp (Q k g) ⊤ volume :=
+    ⟨hQmeas, hQbound.trans_lt (lt_top_iff_ne_top.mpr hQtop)⟩
   let F₁ : ℝ → ℂ := fun x ↦
     (spatialCutoff (a - supportRadius χ) (b + supportRadius χ) x : ℂ) * f₁ x
   let F₂ : ℝ → ℂ := fun x ↦
@@ -3631,41 +3601,9 @@ theorem dyadicLInfinityDecay
   have hH := localizedNegativeSobolevDecay a (b + supportRadius χ ^ 2)
     (by nlinarith [sq_nonneg (supportRadius χ)]) k hk g hg_memLp
   have hlocal : trilinearFormAbs χ f₀ f₁ (Q k g) = trilinearFormAbs D.χ f₀ F₁ F₂ := by
-    unfold trilinearFormAbs trilinearForm
     rw [hDχ]
-    apply congrArg norm
-    apply integral_congr_ae
-    filter_upwards [hf₀_support] with x hx
-    apply integral_congr_ae
-    refine Filter.Eventually.of_forall ?_
-    intro t
-    by_cases hxK : x ∈ Set.Icc a b
-    · by_cases hχt : χ t = 0
-      · simp [F₁, F₂, hχt]
-      · have ht_support : t ∈ Function.support χ := by
-          rw [Function.mem_support]
-          exact hχt
-        have ht_radius : t ∈ Set.Ioc (-supportRadius χ) (supportRadius χ) :=
-          aux_quadratic_support_subset_Ioc_radius χ hχ_compact ht_support
-        have hrad : 0 ≤ supportRadius χ :=
-          zero_le_one.trans (aux_u3_one_le_supportRadius χ hχ_compact)
-        have hx1 : x + t ∈ Set.Icc (a - supportRadius χ) (b + supportRadius χ) := by
-          rcases hxK with ⟨hxa, hxb⟩
-          rcases ht_radius with ⟨htlo, hthi⟩
-          constructor <;> linarith
-        have hx2 : x + t ^ 2 ∈ Set.Icc a (b + supportRadius χ ^ 2) := by
-          rcases hxK with ⟨hxa, hxb⟩
-          rcases ht_radius with ⟨htlo, hthi⟩
-          constructor
-          · nlinarith [sq_nonneg t]
-          · nlinarith
-        have hcut1 : spatialCutoff (a - supportRadius χ) (b + supportRadius χ) (x + t) = 1 :=
-          aux_spatialCutoff_one_on hx1
-        have hcut2 : spatialCutoff a (b + supportRadius χ ^ 2) (x + t ^ 2) = 1 :=
-          aux_spatialCutoff_one_on hx2
-        simp [F₁, F₂, hcut1, hcut2]
-    · have hxzero : f₀ x = 0 := hx hxK
-      simp [F₁, F₂, hxzero]
+    exact congrArg norm (trilinearFormSpatialLocalization a b χ hab hχ_compact
+      f₀ f₁ (Q k g) hf₀_support)
   rw [hDχ, hDA0, hDA1, hDA2, hDJ] at hhom
   let S : ℝ := sizeParameter ![
     aux_mainInteractionA0 a b,

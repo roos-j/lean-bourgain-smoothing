@@ -1754,29 +1754,21 @@ lemma aux_sobolevDifference_lowFrequency_integrate_reindex
     _ = K * ∫⁻ l : Fin n → ℝ, N l := by
             rw [MeasureTheory.lintegral_const_mul' K N hKtop]
 
-/-- For `s ≥ 1`, expanding the definition of the uniformity norm gives the
-integral of the next lower order Fourier `L∞` profile. -/
+/-- Expanding the uniformity quantity in `def:uniformity` gives the integrated
+Fourier supremum used in `sobolevDifferenceEstimate`. -/
 lemma aux_sobolevDifference_uNorm_succ_rpow_eq_lintegral
-    (s : ℕ) (hs : 1 ≤ s) (f : ℝ → ℂ) :
-    uNorm (s + 1) f ^ ((2 : ℝ) ^ (s - 1)) =
-      ∫⁻ h : Fin (s - 1) → ℝ,
-        eLpNorm (𝓕 (iteratedMultiplicativeDifference (s - 1) h f)) ∞ volume := by
-  rcases Nat.eq_or_lt_of_le hs with hs | hs
-  · subst s
-    norm_num [uNorm]
-    change eLpNorm (𝓕 f) ∞ volume =
-      ∫⁻ h : Fin 0 → ℝ,
-        eLpNorm (𝓕 (iteratedMultiplicativeDifference 0 h f)) ∞ volume
-    simp [iteratedMultiplicativeDifference, volume_pi,
+    (n : ℕ) (f : ℝ → ℂ) :
+    uNorm (n + 2) f ^ ((2 : ℝ) ^ n) =
+      ∫⁻ h : Fin n → ℝ, aux_uniformityFourierSup (iteratedMultiplicativeDifference n h f) := by
+  cases n with
+  | zero =>
+    simp [uNorm, iteratedMultiplicativeDifference, volume_pi,
       Measure.pi_of_empty fun _ : Fin 0 ↦ (volume : Measure ℝ)]
-  · have htwo : 2 ≤ s := by omega
-    obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le' htwo
-    have hne : n + 2 + 1 ≠ 2 := by omega
-    have hgt : 2 < n + 2 + 1 := by omega
-    have hsub₁ : n + 2 + 1 - 2 = n + 1 := by omega
-    have hsub₂ : n + 2 - 1 = n + 1 := by omega
-    rw [uNorm, ite_eq_right hne, ite_eq_left hgt, hsub₁, hsub₂]
-    rw [← ENNReal.rpow_mul]
+  | succ n =>
+    have hne : n + 1 + 2 ≠ 2 := by omega
+    have hgt : 2 < n + 1 + 2 := by omega
+    have hsub : n + 1 + 2 - 2 = n + 1 := by omega
+    rw [uNorm, ite_eq_right hne, ite_eq_left hgt, hsub, ← ENNReal.rpow_mul]
     field_simp
     simp
 
@@ -1979,7 +1971,6 @@ lemma aux_sobolevDifference_iterated_lowFrequency_energy_le
     exact aux_sobolevDifference_iterated_lowFrequency_one_step n a b R hab hR f
       hfmeas hbound hsupp l
   have hlow := aux_sobolevDifference_lowFrequency_integrate_reindex n R E N K hE hKtop hone
-  have hu := aux_sobolevDifference_uNorm_succ_rpow_eq_lintegral (n + 1) (by omega) f
   change (∫⁻ h : Fin (n + 1) → ℝ, ∫⁻ ξ : ℝ in Set.Icc (-R) R,
       E h ξ) ≤ K * uNorm (n + 2) f ^ ((2 : ℝ) ^ n)
   calc
@@ -1987,7 +1978,11 @@ lemma aux_sobolevDifference_iterated_lowFrequency_energy_le
         E h ξ) ≤ K * ∫⁻ l : Fin n → ℝ, N l := hlow
     _ = K * uNorm (n + 2) f ^ ((2 : ℝ) ^ n) := by
       congr 1
-      simpa [N] using hu.symm
+      rw [aux_sobolevDifference_uNorm_succ_rpow_eq_lintegral]
+      apply lintegral_congr
+      intro l
+      exact (aux_uniformityFourierSup_of_integrable (memLp_one_iff_integrable.mp
+        (aux_sobolevDifference_iteratedDifference_memLp_Icc n l a b f hfmeas hbound hsupp 1))).symm
 
 /-- A nonnegative negative-order Sobolev weight is bounded by one. -/
 lemma aux_sobolevDifference_sobolev_weight_norm_le_one

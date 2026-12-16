@@ -673,11 +673,9 @@ lemma aux_dual_fourier_linf_profile_integrable
 integrable real Fourier-supremum profile into the squared `u³` quantity.
 It is used by `dualDifferenceInterchange`. -/
 lemma aux_dual_u3_square_from_real_integral
-    (f : ℝ → ℂ)
+    (f : ℝ → ℂ) (hf : ∀ h : ℝ, Integrable (multiplicativeDifference h f))
     (hs : Integrable (fun h : ℝ ↦
-      (eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume).toReal) volume)
-    (hfin : ∀ h : ℝ,
-      eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume < ∞) :
+      (eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume).toReal) volume) :
     ENNReal.ofReal (∫ h : ℝ,
       (eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume).toReal) =
       (uNorm 3 f) ^ (2 : ℝ) := by
@@ -688,8 +686,11 @@ lemma aux_dual_u3_square_from_real_integral
           ∫⁻ h : ℝ, eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume := by
             apply lintegral_congr
             intro h
-            exact ENNReal.ofReal_toReal (hfin h).ne
-      _ = (uNorm 3 f) ^ (2 : ℝ) := (aux_uNorm_three_sq_real_parameter f).symm
+            exact ENNReal.ofReal_toReal ((aux_eLpNorm_fourier_le_integral_norm
+              (multiplicativeDifference h f)).trans_lt ENNReal.ofReal_lt_top).ne
+      _ = (uNorm 3 f) ^ (2 : ℝ) := by
+        rw [aux_uNorm_three_sq_real_parameter]
+        exact lintegral_congr fun h ↦ (aux_uniformityFourierSup_of_integrable (hf h)).symm
   · filter_upwards with h
     exact ENNReal.toReal_nonneg
 
@@ -2924,19 +2925,16 @@ theorem dualDifferenceInterchange
   obtain ⟨hFmeas, hFbound, hFsupp, hFone, hFtwo⟩ :=
     aux_dual_average_properties A J hAcompact hJcompact Ft hFt_measurable hFt_one_bounded
       hFt_support χ hχ_measurable hχ_nonneg hχ_le_one hχ_support
+  obtain ⟨hDiffMeas, hDiffInt, hDiffSupp⟩ :=
+    aux_dual_difference_data A F hFmeas hFtwo hFsupp
   have hs : Integrable (fun h : ℝ ↦
       (eLpNorm (𝓕 (multiplicativeDifference h F)) (∞ : ℝ≥0∞) volume).toReal)
       volume := aux_dual_fourier_linf_profile_integrable F hFmeas hFone hFtwo
-  have hfin : ∀ h : ℝ,
-      eLpNorm (𝓕 (multiplicativeDifference h F)) (∞ : ℝ≥0∞) volume < ∞ := by
-    intro h
-    exact (aux_eLpNorm_fourier_le_integral_norm (multiplicativeDifference h F)).trans_lt
-      ENNReal.ofReal_lt_top
   let E : ℝ := ∫ h : ℝ,
     (eLpNorm (𝓕 (multiplicativeDifference h F)) (∞ : ℝ≥0∞) volume).toReal
   have hU : (uNorm 3 F) ^ (2 : ℝ) = ENNReal.ofReal E := by
     symm
-    exact aux_dual_u3_square_from_real_integral F hs hfin
+    exact aux_dual_u3_square_from_real_integral F hDiffInt hs
   have hE0 : 0 ≤ E := by
     dsimp [E]
     exact integral_nonneg fun h ↦ ENNReal.toReal_nonneg
@@ -2956,8 +2954,6 @@ theorem dualDifferenceInterchange
     omega
   have hNerr : 1 / (N : ℝ) < E / 2 := by
     simpa [N, Nat.cast_add, Nat.cast_one] using hn
-  obtain ⟨hDiffMeas, hDiffInt, hDiffSupp⟩ :=
-    aux_dual_difference_data A F hFmeas hFtwo hFsupp
   have hAinterval : ∃ p q : ℝ, p ≤ q ∧ A = Set.Icc p q := by
     refine ⟨a, b, hab.le, ?_⟩
     rfl

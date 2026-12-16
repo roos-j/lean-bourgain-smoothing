@@ -212,7 +212,7 @@ lemma aux_quadraticEnvelope_memLp_one (R : ℝ) :
 
 /-- Measurability of the two-root density. -/
 lemma aux_quadraticDensity_aestronglyMeasurable (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) :
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) :
     AEStronglyMeasurable (aux_quadraticDensity χ) volume := by
   have hχ : Measurable χ := hχ_smooth.continuous.measurable
   have hsqrt : Measurable (fun u : ℝ ↦ Real.sqrt u) := measurable_id.sqrt
@@ -230,7 +230,7 @@ lemma aux_quadraticDensity_aestronglyMeasurable (χ : ℝ → ℝ)
 /-- Measurability of the ENNReal-valued quadratic density used in the
 nonnegative coarea formula. -/
 lemma aux_quadraticDensity_measurable_ennreal
-    (χ : ℝ → ℝ) (hχ_smooth : ContDiff ℝ ⊤ χ) :
+    (χ : ℝ → ℝ) (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) :
     Measurable (fun u : ℝ ↦ ENNReal.ofReal (aux_quadraticDensity χ u)) := by
   apply ENNReal.continuous_ofReal.measurable.comp
   have hχ : Measurable χ := hχ_smooth.continuous.measurable
@@ -248,7 +248,7 @@ lemma aux_quadraticDensity_measurable_ennreal
 
 /-- The two-root density belongs to `L^(3/2)`. -/
 lemma aux_quadraticDensity_memLp_threeHalves
-    (χ : ℝ → ℝ) (hχ_smooth : ContDiff ℝ ⊤ χ)
+    (χ : ℝ → ℝ) (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ)
     (hχcompact : HasCompactSupport χ) (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t)
     (hχ_le_one : ∀ t : ℝ, χ t ≤ 1) :
     MemLp (aux_quadraticDensity χ) (3 / 2 : ℝ≥0∞) volume := by
@@ -261,7 +261,7 @@ lemma aux_quadraticDensity_memLp_threeHalves
 
 /-- The two-root density belongs to `L¹`. -/
 lemma aux_quadraticDensity_memLp_one
-    (χ : ℝ → ℝ) (hχ_smooth : ContDiff ℝ ⊤ χ)
+    (χ : ℝ → ℝ) (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ)
     (hχcompact : HasCompactSupport χ) (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t)
     (hχ_le_one : ∀ t : ℝ, χ t ≤ 1) :
     MemLp (aux_quadraticDensity χ) (1 : ℝ≥0∞) volume := by
@@ -1378,12 +1378,11 @@ Then, for every \(f\in L^{3/2}(\mathbb R)\),
 -/
 theorem quadraticAveragingOperator
     (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (f : ℝ → ℂ) (hf : MemLp f (3 / 2 : ℝ≥0∞) volume) :
-    (eLpNorm (quadraticAverage χ f) (3 : ℝ≥0∞) volume).toReal ≤
-      C_quadraticAveragingOperator χ *
-        (eLpNorm f (3 / 2 : ℝ≥0∞) volume).toReal := by
+    eLpNorm (quadraticAverage χ f) 3 volume ≤
+      ENNReal.ofReal (C_quadraticAveragingOperator χ) * eLpNorm f (3 / 2) volume := by
   let f₀ : ℝ → ℂ := hf.1.mk f
   have hχmeas : Measurable χ := hχ_smooth.continuous.measurable
   have hDmeas : Measurable (fun u : ℝ ↦ ENNReal.ofReal (aux_quadraticDensity χ u)) :=
@@ -1429,12 +1428,6 @@ theorem quadraticAveragingOperator
     filter_upwards [hrawf] with x hx
     have hx' := ENNReal.toReal_mono enorm_ne_top hx
     simpa using hx'
-  have hqtop : eLpNorm (quadraticAverage χ f) (3 : ℝ≥0∞) volume ≠ ∞ :=
-    ne_top_of_le_ne_top hendpoint.1 hmono
-  have hmonoreal : (eLpNorm (quadraticAverage χ f) (3 : ℝ≥0∞) volume).toReal ≤
-      (eLpNorm (aux_convolution (fun t : ℝ ↦ (aux_quadraticKernel χ t : ℂ))
-        (fun y : ℝ ↦ (‖f₀ y‖ : ℂ))) (3 : ℝ≥0∞) volume).toReal :=
-    (ENNReal.toReal_le_toReal hqtop hendpoint.1).mpr hmono
   have hf₀norm : eLpNorm f₀ (3 / 2 : ℝ≥0∞) volume =
       eLpNorm f (3 / 2 : ℝ≥0∞) volume := by
     apply eLpNorm_congr_ae
@@ -1450,17 +1443,12 @@ theorem quadraticAveragingOperator
       _ = C_quadraticAveragingOperator χ := by
         rw [C_quadraticAveragingOperator]
         norm_num
-  calc
-    (eLpNorm (quadraticAverage χ f) (3 : ℝ≥0∞) volume).toReal ≤
-        (eLpNorm (aux_convolution (fun t : ℝ ↦ (aux_quadraticKernel χ t : ℂ))
-          (fun y : ℝ ↦ (‖f₀ y‖ : ℂ))) (3 : ℝ≥0∞) volume).toReal := hmonoreal
-    _ ≤ (eLpNorm (aux_quadraticKernel χ) (3 / 2 : ℝ≥0∞) volume).toReal *
-        (eLpNorm f₀ (3 / 2 : ℝ≥0∞) volume).toReal := hendpoint.2
-    _ = (eLpNorm (aux_quadraticKernel χ) (3 / 2 : ℝ≥0∞) volume).toReal *
-        (eLpNorm f (3 / 2 : ℝ≥0∞) volume).toReal := by rw [hf₀norm]
-    _ ≤ C_quadraticAveragingOperator χ *
-        (eLpNorm f (3 / 2 : ℝ≥0∞) volume).toReal :=
-      mul_le_mul_of_nonneg_right hκnorm ENNReal.toReal_nonneg
+  refine hmono.trans ?_
+  apply (ENNReal.toReal_le_toReal hendpoint.1
+    (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hf.eLpNorm_ne_top)).mp
+  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (ENNReal.toReal_nonneg.trans hκnorm),
+    ← hf₀norm]
+  exact hendpoint.2.trans (mul_le_mul_of_nonneg_right hκnorm ENNReal.toReal_nonneg)
 
 /--
 If \(f_0\in L^\infty(\mathbb R)\) and \(f_1,f_2\in L^{3/2}(\mathbb R)\), then
@@ -1474,7 +1462,7 @@ If \(f_0\in L^\infty(\mathbb R)\) and \(f_1,f_2\in L^{3/2}(\mathbb R)\), then
 -/
 theorem nondecayingLThreeHalvesEndpoint
     (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (f₀ f₁ f₂ : ℝ → ℂ)
     (hf₀ : MemLp f₀ (∞ : ℝ≥0∞) volume)
@@ -1530,43 +1518,14 @@ theorem nondecayingLThreeHalvesEndpoint
     aux_quadraticDensity_measurable_ennreal χ hχ_smooth
   have hDone : MemLp (aux_quadraticDensity χ) (1 : ℝ≥0∞) volume :=
     aux_quadraticDensity_memLp_one χ hχ_smooth hχ_compact hχ_nonneg hχ_le_one
-  have hDthree : MemLp (aux_quadraticDensity χ) (3 / 2 : ℝ≥0∞) volume :=
-    aux_quadraticDensity_memLp_threeHalves χ hχ_smooth hχ_compact hχ_nonneg hχ_le_one
   have hκone : MemLp (aux_quadraticKernel χ) (1 : ℝ≥0∞) volume :=
     aux_quadraticKernel_memLp χ 1 hDone
-  have hκthree : MemLp (aux_quadraticKernel χ) (3 / 2 : ℝ≥0∞) volume :=
-    aux_quadraticKernel_memLp χ (3 / 2 : ℝ≥0∞) hDthree
   let K : ℝ → ℂ := fun t ↦ (aux_quadraticKernel χ t : ℂ)
   let F : ℝ → ℂ := fun y ↦ (‖g₂ y‖ : ℂ)
   let C : ℝ → ℂ := aux_convolution K F
-  have hKone : MemLp K (1 : ℝ≥0∞) volume := by
-    change MemLp (fun t : ℝ ↦ (aux_quadraticKernel χ t : ℂ)) (1 : ℝ≥0∞) volume
-    exact hκone.ofReal
-  have hKthree : MemLp K (3 / 2 : ℝ≥0∞) volume := by
-    change MemLp (fun t : ℝ ↦ (aux_quadraticKernel χ t : ℂ))
-      (3 / 2 : ℝ≥0∞) volume
-    exact hκthree.ofReal
-  have hFthree : MemLp F (3 / 2 : ℝ≥0∞) volume := by
-    change MemLp (fun y : ℝ ↦ (‖g₂ y‖ : ℂ)) (3 / 2 : ℝ≥0∞) volume
-    exact hg₂lp.norm.ofReal
-  let : Fact (1 ≤ (3 / 2 : ℝ≥0∞)) := ⟨by
-    apply (ENNReal.le_div_iff_mul_le (Or.inl (by norm_num))
-      (Or.inl (by norm_num))).mpr
-    norm_num⟩
-  let : Fact ((3 / 2 : ℝ≥0∞) ≠ ∞) := ⟨by finiteness⟩
-  have hCthree : MemLp C (3 / 2 : ℝ≥0∞) volume := by
-    simpa only [C] using aux_convolution_memLp_of_memLp_one K F
-      (memLp_one_iff_integrable.mp hKone) hFthree
-  have hCendpoint := aux_eLpNorm_convolution_nonneg_real_threeHalves
-    (aux_quadraticKernel χ) hκone hκthree
-    (aux_quadraticKernel_nonneg χ hχ_nonneg) g₂ hg₂lp
-  have hCnorm : eLpNorm C (3 : ℝ≥0∞) volume ≠ ∞ ∧
-      (eLpNorm C (3 : ℝ≥0∞) volume).toReal ≤
-        (eLpNorm (aux_quadraticKernel χ) (3 / 2 : ℝ≥0∞) volume).toReal *
-          (eLpNorm g₂ (3 / 2 : ℝ≥0∞) volume).toReal := by
-    simpa only [C, K, F] using hCendpoint
-  have hCthreeLp : MemLp C (3 : ℝ≥0∞) volume :=
-    ⟨hCthree.1, hCnorm.1.lt_top⟩
+  have hCmeas : AEStronglyMeasurable C volume :=
+    (hκone.ofReal.aestronglyMeasurable.convolution_integrand
+      (ContinuousLinearMap.mul ℂ ℂ) hg₂lp.norm.ofReal.aestronglyMeasurable).integral_prod_right'
   let H : ℝ × ℝ → ℝ≥0∞ := fun z ↦
     ‖g₁ (z.1 + z.2)‖ₑ * ‖g₂ (z.1 + z.2 ^ 2)‖ₑ * ENNReal.ofReal (χ z.2)
   have hHmeas : Measurable H := by
@@ -1706,6 +1665,26 @@ theorem nondecayingLThreeHalvesEndpoint
       aux_enorm_aux_convolution_eq_lintegral_of_nonneg
         (aux_quadraticKernel χ) (fun x : ℝ ↦ ‖g₂ x‖)
         (aux_quadraticKernel_nonneg χ hχ_nonneg) (fun x ↦ norm_nonneg _) y hy
+  have hCnorm : eLpNorm C 3 volume = eLpNorm (quadraticAverage χ g₂) 3 volume := by
+    apply eLpNorm_congr_norm_ae
+    filter_upwards [hconvEq] with y hy
+    have hnonneg : ∀ t : ℝ, 0 ≤ ‖g₂ (y + t ^ 2 - t)‖ * χ t :=
+      fun t ↦ mul_nonneg (norm_nonneg _) (hχ_nonneg t)
+    have hmeas : Measurable (fun t : ℝ ↦ ‖g₂ (y + t ^ 2 - t)‖ * χ t) :=
+      (hg₂sm.measurable.norm.comp (by fun_prop)).mul hχmeas
+    have hvalue : quadraticAverage χ g₂ y = ‖C y‖ := by
+      unfold quadraticAverage
+      rw [integral_eq_lintegral_of_nonneg_ae (Filter.Eventually.of_forall hnonneg)
+        hmeas.aestronglyMeasurable]
+      simp_rw [ENNReal.ofReal_mul (norm_nonneg _), ofReal_norm]
+      rw [hinnerConv y, hy, toReal_enorm]
+    rw [hvalue, Real.norm_of_nonneg (norm_nonneg _)]
+  have hCbound := quadraticAveragingOperator χ hχ_smooth hχ_compact hχ_nonneg hχ_le_one g₂ hg₂lp
+  rw [← hCnorm] at hCbound
+  have hfinite : ENNReal.ofReal (C_quadraticAveragingOperator χ) * eLpNorm g₂ (3 / 2) volume ≠ ∞ :=
+    ENNReal.mul_ne_top ENNReal.ofReal_ne_top hg₂lp.eLpNorm_ne_top
+  have hCthreeLp : MemLp C 3 volume :=
+    ⟨hCmeas, hCbound.trans_lt hfinite.lt_top⟩
   have hHtoC : (∫⁻ z : ℝ × ℝ, H z ∂volume.prod volume) =
       eLpNorm (fun y : ℝ ↦ g₁ y * C y) (1 : ℝ≥0∞) volume := by
     calc
@@ -1753,22 +1732,14 @@ theorem nondecayingLThreeHalvesEndpoint
   have hg₂norm : eLpNorm g₂ (3 / 2 : ℝ≥0∞) volume =
       eLpNorm f₂ (3 / 2 : ℝ≥0∞) volume := by
     exact eLpNorm_congr_ae hfg₂.symm
-  have hCboundR : (eLpNorm C (3 : ℝ≥0∞) volume).toReal ≤
-      (eLpNorm (aux_quadraticKernel χ) (3 / 2 : ℝ≥0∞) volume).toReal *
-        (eLpNorm f₂ (3 / 2 : ℝ≥0∞) volume).toReal := by
-    rw [← hg₂norm]
-    exact hCnorm.2
-  have hκnorm : (eLpNorm (aux_quadraticKernel χ) (3 / 2 : ℝ≥0∞) volume).toReal ≤
-      C_quadraticAveragingOperator χ := by
-    calc
-      (eLpNorm (aux_quadraticKernel χ) (3 / 2 : ℝ≥0∞) volume).toReal =
-          (eLpNorm (aux_quadraticDensity χ) (3 / 2 : ℝ≥0∞) volume).toReal := by
-        rw [aux_quadraticKernel_eLpNorm χ (3 / 2 : ℝ≥0∞) hDthree]
-      _ ≤ 4 * (1 + supportRadius χ) ^ ((1 : ℝ) / 3) :=
-        aux_quadraticDensity_eLpNorm_threeHalves_toReal_le χ hχ_compact hχ_nonneg hχ_le_one
-      _ = C_quadraticAveragingOperator χ := by
-        rw [C_quadraticAveragingOperator]
-        norm_num
+  have hCnonneg : 0 ≤ C_quadraticAveragingOperator χ := by
+    have hR := aux_u3_one_le_supportRadius χ hχ_compact
+    unfold C_quadraticAveragingOperator
+    positivity
+  have hCboundR : (eLpNorm C 3 volume).toReal ≤
+      C_quadraticAveragingOperator χ * (eLpNorm f₂ (3 / 2) volume).toReal := by
+    simpa only [ENNReal.toReal_mul, ENNReal.toReal_ofReal hCnonneg, hg₂norm] using
+      ENNReal.toReal_mono hfinite hCbound
   have hformE : ‖trilinearForm χ f₀ f₁ f₂‖ₑ ≤
       ENNReal.ofReal (eLpNorm f₀ (∞ : ℝ≥0∞) volume).toReal *
         eLpNorm (fun y : ℝ ↦ g₁ y * C y) (1 : ℝ≥0∞) volume := by
@@ -1797,11 +1768,6 @@ theorem nondecayingLThreeHalvesEndpoint
     _ = (eLpNorm f₀ (∞ : ℝ≥0∞) volume).toReal *
         ((eLpNorm f₁ (3 / 2 : ℝ≥0∞) volume).toReal *
           (eLpNorm C (3 : ℝ≥0∞) volume).toReal) := by rw [hg₁norm]
-    _ ≤ (eLpNorm f₀ (∞ : ℝ≥0∞) volume).toReal *
-        ((eLpNorm f₁ (3 / 2 : ℝ≥0∞) volume).toReal *
-          ((eLpNorm (aux_quadraticKernel χ) (3 / 2 : ℝ≥0∞) volume).toReal *
-            (eLpNorm f₂ (3 / 2 : ℝ≥0∞) volume).toReal)) := by
-      gcongr
     _ ≤ (eLpNorm f₀ (∞ : ℝ≥0∞) volume).toReal *
         ((eLpNorm f₁ (3 / 2 : ℝ≥0∞) volume).toReal *
           (C_quadraticAveragingOperator χ *
@@ -3095,7 +3061,7 @@ noncomputable def aux_compactSimpleDyadicFormOf
 in the proof of `prop:dyadic-l2-decay`, formalized by `dyadicL2Smoothing`. -/
 theorem aux_compactSimpleDyadicFormOf_infinity_bound
     (a b : ℝ) (χ : ℝ → ℝ) (hab : a ≤ b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (k : ℕ) (hk : 1 ≤ k) (f₀ : ℝ → ℂ)
     (hχ : Integrable (fun t : ℝ ↦ (χ t : ℂ)))
@@ -3119,7 +3085,7 @@ theorem aux_compactSimpleDyadicFormOf_infinity_bound
 `dyadicL2Smoothing`. -/
 theorem aux_compactSimpleDyadicFormOf_threeHalves_bound
     (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (k : ℕ) (f₀ : ℝ → ℂ)
     (hχ : Integrable (fun t : ℝ ↦ (χ t : ℂ)))
@@ -3894,7 +3860,7 @@ where the intervals are those of \(\label{def:main-interaction-data}\).  If
 -/
 theorem dyadicL2Smoothing
     (a b : ℝ) (χ : ℝ → ℝ) (hab : a ≤ b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (k : ℕ) (hk : 1 ≤ k)
     (f₀ f₁ g : ℝ → ℂ)

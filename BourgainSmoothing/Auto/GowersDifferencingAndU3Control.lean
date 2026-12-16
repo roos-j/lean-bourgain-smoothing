@@ -35,12 +35,12 @@ It removes the singleton `Fin 1 → ℝ` parameter occurring in the foundational
 definition. -/
 lemma aux_uNorm_three_eq_real_parameter (f : ℝ → ℂ) :
     uNorm 3 f =
-      (∫⁻ h : ℝ, eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume) ^
+      (∫⁻ h : ℝ, aux_uniformityFourierSup (multiplicativeDifference h f)) ^
         (1 / (2 : ℝ)) := by
   have hunfold :
       uNorm 3 f =
         (∫⁻ h : Fin 1 → ℝ,
-          eLpNorm (𝓕 (iteratedMultiplicativeDifference 1 h f)) ∞ volume) ^
+          aux_uniformityFourierSup (iteratedMultiplicativeDifference 1 h f)) ^
           (1 / (2 : ℝ)) := by
     norm_num [uNorm]
   rw [hunfold]
@@ -49,18 +49,17 @@ lemma aux_uNorm_three_eq_real_parameter (f : ℝ → ℂ) :
     volume_preserving_piUnique _
   congr 1
   rw [he.lintegral_map_equiv
-    (fun h : ℝ ↦ eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume) e]
+    (fun h : ℝ ↦ aux_uniformityFourierSup (multiplicativeDifference h f)) e]
   apply lintegral_congr
   intro h
   simp [e, iteratedMultiplicativeDifference]
 
-/-- The squared coordinate form of the `u^3` quantity used in
-\(\label{prop:gowers-differencing}\) by `gowersDifferencing`.  It is the
-form matched directly by the final integration in the Gowers differencing
-argument. -/
+/-- The squared `u^3` quantity is the integral of the extended Fourier supremum of
+the differences. In \(\label{prop:gowers-differencing}\), `gowersDifferencing` bounds
+the integral of the raw Fourier supremum by this quantity. -/
 lemma aux_uNorm_three_sq_real_parameter (f : ℝ → ℂ) :
     (uNorm 3 f) ^ (2 : ℝ) =
-      ∫⁻ h : ℝ, eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume := by
+      ∫⁻ h : ℝ, aux_uniformityFourierSup (multiplicativeDifference h f) := by
   rw [aux_uNorm_three_eq_real_parameter, ← ENNReal.rpow_mul]
   norm_num
 
@@ -3038,8 +3037,10 @@ lemma aux_gowers_autocorrelation_to_uNorm_sq
     T B d (fun h : ℝ ↦ eLpNorm (𝓕 (multiplicativeDifference h f)) ∞ volume)
     K c hB hd_int hd_nonneg hc (by simpa only [d] using henergy) (by
       simpa only [d] using hpoint)
-  rw [← aux_uNorm_three_sq_real_parameter f] at hsq
-  exact hsq
+  rw [aux_uNorm_three_sq_real_parameter]
+  refine hsq.trans (mul_le_mul_of_nonneg_left ?_ bot_le)
+  exact lintegral_mono fun h ↦
+    aux_rawFourierSup_le_uniformityFourierSup (multiplicativeDifference h f)
 
 /-- A squared ENNReal bound gives the corresponding unsquared bound. -/
 lemma aux_gowers_ennreal_le_of_sq_le
@@ -3473,6 +3474,35 @@ lemma aux_gowers_squared_coefficient_le
     _ ≤ δ ^ (-3 : ℝ) :=
       Real.rpow_le_rpow_of_exponent_ge hδpos hδleone (by norm_num)
 
+/-- Almost-everywhere equality of inputs propagates to their multiplicative
+differences. -/
+lemma aux_u3_multiplicativeDifference_congr_ae
+    (f g : ℝ → ℂ) (hfg : f =ᵐ[volume] g) (h : ℝ) :
+    multiplicativeDifference h f =ᵐ[volume] multiplicativeDifference h g := by
+  have hshift : (fun x : ℝ ↦ f (x + h)) =ᵐ[volume] fun x ↦ g (x + h) := by
+    exact (measurePreserving_add_right volume h).quasiMeasurePreserving.tendsto_ae.eventually hfg
+  filter_upwards [hfg, hshift] with x hx hxshift
+  simp only [multiplicativeDifference, hx, hxshift]
+
+/-- The `u^3` seminorm is invariant under equality almost everywhere. -/
+lemma aux_u3_uNorm_three_congr_ae
+    (f g : ℝ → ℂ) (hfg : f =ᵐ[volume] g) : uNorm 3 f = uNorm 3 g := by
+  rw [aux_uNorm_three_eq_real_parameter, aux_uNorm_three_eq_real_parameter]
+  congr 1
+  exact lintegral_congr fun h ↦
+    aux_uniformityFourierSup_congr_ae (aux_u3_multiplicativeDifference_congr_ae f g hfg h)
+
+/-- Restricting a function to a set on which it is already supported does
+not change it almost everywhere. -/
+lemma aux_u3_restrict_eq_ae_of_ae_zero_outside
+    (B : Set ℝ) (f : ℝ → ℂ)
+    (hf : ∀ᵐ x ∂volume, x ∉ B → f x = 0) :
+    aux_gowersRestrict B f =ᵐ[volume] f := by
+  filter_upwards [hf] with x hx
+  by_cases hB : x ∈ B
+  · rw [aux_gowersRestrict, Set.indicator_of_mem hB]
+  · rw [aux_gowersRestrict, Set.indicator_of_notMem hB, hx hB]
+
 /--
 Let $A,J$ be positive-length compact intervals. Let $\psi\in C_c^1(\R)$ satisfy
 $0\leq\psi\leq1$ and $\supp\psi\subset J$. Let
@@ -3516,13 +3546,38 @@ theorem gowersDifferencing
     (hg_measurable : ∀ i : Fin 4, AEStronglyMeasurable (g i) volume)
     (hg_one_bounded : ∀ i : Fin 4, ∀ᵐ x ∂volume, ‖g i x‖ ≤ 1)
     (hg_zero_support : ∀ᵐ x ∂volume, x ∉ A → g 0 x = 0)
-    (hg_one_compact : HasCompactSupport (g 1)) :
+    (hg_one_support : ∃ B : Set ℝ, IsCompact B ∧ ∀ᵐ x ∂volume, x ∉ B → g 1 x = 0) :
     ENNReal.ofReal ‖∫ x : ℝ, ∫ t : ℝ,
         g 0 x * g 1 (x + c 1 * t) * g 2 (x + c 2 * t) * g 3 (x + c 3 * t) *
           (ψ t : ℂ)‖ ≤
       ENNReal.ofReal
           (C_gowersDifferencing A J ψ * M * δ ^ (-(3 / 2 : ℝ))) *
         uNorm 3 (g 1) := by
+  obtain ⟨B, hB, hgB⟩ := hg_one_support
+  wlog hg_one_compact : HasCompactSupport (g 1) generalizing g
+  · let g' : Fin 4 → ℝ → ℂ := ![g 0, aux_gowersRestrict B (g 1), g 2, g 3]
+    have hcut : g' 1 =ᵐ[volume] g 1 := aux_u3_restrict_eq_ae_of_ae_zero_outside B (g 1) hgB
+    have heq (i : Fin 4) : g' i =ᵐ[volume] g i := by
+      fin_cases i <;> first | exact Filter.EventuallyEq.rfl | exact hcut
+    have hmeas (i : Fin 4) : AEStronglyMeasurable (g' i) volume :=
+      (hg_measurable i).congr (heq i).symm
+    have hbound (i : Fin 4) : ∀ᵐ x ∂volume, ‖g' i x‖ ≤ 1 := by
+      filter_upwards [heq i, hg_one_bounded i] with x hx hb
+      simpa only [hx] using hb
+    have hsupp : ∀ᵐ x ∂volume, x ∉ B → g' 1 x = 0 :=
+      Filter.Eventually.of_forall fun x hx ↦ Set.indicator_of_notMem hx _
+    have h := this g' hmeas hbound hg_zero_support hsupp
+      (aux_gowersRestrict_hasCompactSupport B _ hB)
+    rw [← aux_u3_uNorm_three_congr_ae _ _ hcut]
+    refine le_trans (le_of_eq ?_) h
+    congr 2
+    apply integral_congr_ae
+    filter_upwards with x
+    apply integral_congr_ae
+    have hc₁ := aux_gowers_coeff_ne_zero_of_separated δ hδ_pos c hc_zero hc_separated 1 (by decide)
+    filter_upwards [(aux_gowers_local_qmp_affine_t x (c 1) hc₁).ae hcut] with t ht
+    exact congrArg
+      (fun z : ℂ ↦ g 0 x * z * g 2 (x + c 2 * t) * g 3 (x + c 3 * t) * (ψ t : ℂ)) ht.symm
   rcases hA with ⟨a, b, hab, rfl⟩
   rcases hJ with ⟨p, q, hpq, rfl⟩
   have hAcompact : IsCompact (Set.Icc a b) := isCompact_Icc
@@ -3696,8 +3751,8 @@ theorem gowersDifferencing
       exact mul_nonneg ENNReal.toReal_nonneg ENNReal.toReal_nonneg
     have hcut : W ≤ C_productCutoffFourierBounds ψ := by
       dsimp only [W]
-      exact productCutoffFourierBounds ψ hψ_smooth hψ_compact hψ_nonneg hψ_le_one
-        ((c 1)⁻¹ * h)
+      apply ENNReal.toReal_le_of_le_ofReal (by unfold C_productCutoffFourierBounds; positivity)
+      exact productCutoffFourierBounds ψ hψ_smooth hψ_compact hψ_nonneg hψ_le_one ((c 1)⁻¹ * h)
     have hcutP : C_productCutoffFourierBounds ψ * P ≤ 4 * M * S ^ (2 : ℕ) := by
       simpa only [S] using
         (aux_gowers_cutoff_l2_constant_le_four_mul_M_mul_size_sq
@@ -3988,39 +4043,6 @@ theorem separationSelection
   intro i j hij
   fin_cases i <;> fin_cases j <;> simp_all [abs_sub_comm]
 
-
-/-- Almost-everywhere equality of inputs propagates to their multiplicative
-differences. -/
-lemma aux_u3_multiplicativeDifference_congr_ae
-    (f g : ℝ → ℂ) (hfg : f =ᵐ[volume] g) (h : ℝ) :
-    multiplicativeDifference h f =ᵐ[volume] multiplicativeDifference h g := by
-  have hshift : (fun x : ℝ ↦ f (x + h)) =ᵐ[volume] fun x ↦ g (x + h) := by
-    exact (measurePreserving_add_right volume h).quasiMeasurePreserving.tendsto_ae.eventually hfg
-  filter_upwards [hfg, hshift] with x hx hxshift
-  simp only [multiplicativeDifference, hx, hxshift]
-
-/-- The `u^3` seminorm is invariant under equality almost everywhere. -/
-lemma aux_u3_uNorm_three_congr_ae
-    (f g : ℝ → ℂ) (hfg : f =ᵐ[volume] g) : uNorm 3 f = uNorm 3 g := by
-  rw [aux_uNorm_three_eq_real_parameter, aux_uNorm_three_eq_real_parameter]
-  congr 1
-  apply lintegral_congr_ae
-  filter_upwards with h
-  apply eLpNorm_congr_ae
-  apply Filter.Eventually.of_forall
-  intro ξ
-  exact Real.fourier_congr_ae (aux_u3_multiplicativeDifference_congr_ae f g hfg h) ξ
-
-/-- Restricting a function to a set on which it is already supported does
-not change it almost everywhere. -/
-lemma aux_u3_restrict_eq_ae_of_ae_zero_outside
-    (B : Set ℝ) (f : ℝ → ℂ)
-    (hf : ∀ᵐ x ∂volume, x ∉ B → f x = 0) :
-    aux_gowersRestrict B f =ᵐ[volume] f := by
-  filter_upwards [hf] with x hx
-  by_cases hB : x ∈ B
-  · rw [aux_gowersRestrict, Set.indicator_of_mem hB]
-  · rw [aux_gowersRestrict, Set.indicator_of_notMem hB, hx hB]
 
 /-- The time kernel after the preliminary change `y = x + t²` in the
 first Cauchy--Schwarz step of `u3Control`. -/
@@ -5271,7 +5293,7 @@ lemma aux_u3_productCutoff_deriv_eLpNorm_one
 /-- The two-interval size of a translated product cutoff is at most four times the ambient size. -/
 lemma aux_u3_productCutoff_size_le_four_mul
     (A C J : Set ℝ) (χ : ℝ → ℝ)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (u : ℝ) :
     sizeParameter ![A, J] (fun t : ℝ ↦ χ t * χ (t + u)) ≤
@@ -5499,7 +5521,7 @@ lemma aux_u3_uNorm_three_translate (f : ℝ → ℂ) (y : ℝ) :
     funext x
     simp only [multiplicativeDifference]
     ring_nf
-  rw [hdiff, aux_fourier_linf_translate]
+  rw [hdiff, aux_uniformityFourierSup_translate]
 
 /-- The `u³` seminorm is invariant under complex conjugation. -/
 lemma aux_u3_uNorm_three_star (f : ℝ → ℂ) :
@@ -5512,7 +5534,7 @@ lemma aux_u3_uNorm_three_star (f : ℝ → ℂ) :
       fun x ↦ starRingEnd ℂ (multiplicativeDifference h f x) := by
     funext x
     simp [multiplicativeDifference]
-  rw [hdiff, aux_fourier_linf_conj]
+  rw [hdiff, aux_uniformityFourierSup_conj]
 
 /-- The selected four-factor correlation is an instance of
 `gowersDifferencing`. -/
@@ -5520,7 +5542,7 @@ lemma aux_u3_fixed_h_gowers_bound
     (A J : Set ℝ) (χ : ℝ → ℝ)
     (hA : ∃ a b : ℝ, a < b ∧ A = Set.Icc a b)
     (hJ : ∃ a b : ℝ, a < b ∧ J = Set.Icc a b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (hχ_support : tsupport χ ⊆ J)
     (f₀ f₁ : ℝ → ℂ)
@@ -5616,7 +5638,9 @@ lemma aux_u3_fixed_h_gowers_bound
   have hraw := gowersDifferencing (Set.Icc a b) (Set.Icc p q) ψh
     ⟨a, b, hab, rfl⟩ ⟨p, q, hpq, rfl⟩ hψh_smooth hψh_compact
     hψh_nonneg hψh_le_one hψh_support δ M hδ_pos hδ_le_one hM_one c hc_zero hc_sep hc_bound
-    g hgmeas hgbound hg0support hg1compact
+    g hgmeas hgbound hg0support
+    ⟨tsupport (g 1), hg1compact,
+      Filter.Eventually.of_forall fun _ ↦ image_eq_zero_of_notMem_tsupport⟩
   have hfg : f₀' =ᵐ[volume] f₀ := by
     simpa only [f₀', aux_gowersRestrict] using
       aux_u3_restrict_eq_ae_of_ae_zero_outside (Set.Icc a b) f₀ hf₀_support
@@ -5846,7 +5870,7 @@ lemma aux_u3_select_separated_shift
     (hA : ∃ a b : ℝ, a < b ∧ A = Set.Icc a b)
     (hC : ∃ a b : ℝ, a < b ∧ C = Set.Icc a b)
     (hJ : ∃ a b : ℝ, a < b ∧ J = Set.Icc a b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (_hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (_hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (hχ_support : tsupport χ ⊆ J)
     (f₀ f₁ f₂ : ℝ → ℂ)
@@ -6129,7 +6153,7 @@ theorem u3Control
     (hA : ∃ a b : ℝ, a < b ∧ A = Set.Icc a b)
     (hC : ∃ a b : ℝ, a < b ∧ C = Set.Icc a b)
     (hJ : ∃ a b : ℝ, a < b ∧ J = Set.Icc a b)
-    (hχ_smooth : ContDiff ℝ ⊤ χ) (hχ_compact : HasCompactSupport χ)
+    (hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ) (hχ_compact : HasCompactSupport χ)
     (hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t) (hχ_le_one : ∀ t : ℝ, χ t ≤ 1)
     (hχ_support : tsupport χ ⊆ J)
     (f₀ f₁ f₂ : ℝ → ℂ)

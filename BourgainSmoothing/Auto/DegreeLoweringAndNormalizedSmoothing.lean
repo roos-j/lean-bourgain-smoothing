@@ -42,7 +42,7 @@ structure AdmissibleSupportData where
   hA₁ : ∃ a b : ℝ, a < b ∧ A₁ = Set.Icc a b
   hA₂ : ∃ a b : ℝ, a < b ∧ A₂ = Set.Icc a b
   hJ : ∃ a b : ℝ, a < b ∧ J = Set.Icc a b
-  hχ_smooth : ContDiff ℝ ⊤ χ
+  hχ_smooth : ContDiff ℝ (⊤ : ℕ∞) χ
   hχ_compact : HasCompactSupport χ
   hχ_nonneg : ∀ t : ℝ, 0 ≤ χ t
   hχ_le_one : ∀ t : ℝ, χ t ≤ 1
@@ -536,10 +536,7 @@ theorem firstDualization
 removes the measurable representatives used internally in `u2Control`. -/
 lemma aux_u2_uNorm_two_congr_ae (f g : ℝ → ℂ) (hfg : f =ᵐ[volume] g) :
     uNorm 2 f = uNorm 2 g := by
-  change eLpNorm (𝓕 f) ∞ volume = eLpNorm (𝓕 g) ∞ volume
-  apply eLpNorm_congr_ae
-  filter_upwards with ξ
-  exact Real.fourier_congr_ae hfg ξ
+  exact aux_uniformityFourierSup_congr_ae hfg
 
 /-- The canonical measurable representative has the same `u²` quantity as
 the original AE-measurable function, for the end of `u2Control`. -/
@@ -1350,36 +1347,6 @@ lemma aux_u2_direct_trilinear_Q_bound_mk
   rw [aux_u2_uNorm_two_mk_eq f₁ hf₁meas] at h
   exact h
 
-/-- Scalar homogeneity of the `u³` quantity.  Unlike the legacy general
-invariance theorem, this specialized form needs no finiteness premise. -/
-lemma aux_u2_uNorm_three_smul (a : ℂ) (f : ℝ → ℂ) :
-    uNorm 3 (a • f) = ENNReal.ofReal ‖a‖ * uNorm 3 f := by
-  simp only [uNorm, show 3 ≠ 2 by norm_num, ite_false,
-    show 2 < 3 by norm_num, ite_true]
-  rw [show (3 : ℕ) - 2 = 1 by norm_num]
-  norm_num
-  change
-    (∫⁻ h : Fin 1 → ℝ,
-      eLpNormEssSup (𝓕 (iteratedMultiplicativeDifference 1 h (a • f))) volume) ^
-        (1 / (2 : ℝ)) =
-      ‖a‖ₑ *
-        (∫⁻ h : Fin 1 → ℝ,
-          eLpNormEssSup (𝓕 (iteratedMultiplicativeDifference 1 h f)) volume) ^
-          (1 / (2 : ℝ))
-  have hpoint (h : Fin 1 → ℝ) :
-      eLpNormEssSup (𝓕 (iteratedMultiplicativeDifference 1 h (a • f))) volume =
-        ‖a‖ₑ ^ (2 : ℕ) *
-          eLpNormEssSup (𝓕 (iteratedMultiplicativeDifference 1 h f)) volume := by
-    simpa [Nat.zero_add, ← ofReal_norm] using
-      aux_fourier_linf_iterated_smul_succ 0 h a f
-  simp_rw [hpoint]
-  rw [lintegral_const_mul' _ _ (by simp)]
-  rw [ENNReal.mul_rpow_of_nonneg _ _ (by positivity)]
-  have hroot : (‖a‖ₑ ^ (2 : ℕ)) ^ (1 / (2 : ℝ)) = ‖a‖ₑ := by
-    rw [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
-    norm_num
-  rw [hroot]
-
 /-- Scalar homogeneity of the physical trilinear absolute form in its first
 factor. -/
 lemma aux_u2_trilinearFormAbs_smul_first
@@ -1744,7 +1711,7 @@ lemma aux_u2_firstDual_u3_chain
       hf₀support hf₁support hf₂support
   have hUscale : uNorm 3 G = S⁻¹ * uNorm 3 F := by
     change uNorm 3 (((s : ℂ)⁻¹) • F) = S⁻¹ * uNorm 3 F
-    rw [aux_u2_uNorm_three_smul, norm_inv, Complex.norm_real,
+    rw [aux_uNorm_smul 3 (by decide), norm_inv, Complex.norm_real,
       Real.norm_of_nonneg hs0, ENNReal.ofReal_inv_of_pos hspos]
   have hA₀ : ENNReal.ofReal (intervalLength D.A₀) ≤ S := by
     apply ENNReal.ofReal_le_ofReal
@@ -2995,7 +2962,18 @@ lemma aux_normalized_secondDual_uNorm_two_bound_toReal
         (C_bilinearSobolevEstimates D.J D.χ *
           intervalLength D.A₀ ^ (1 / (2 : ℝ)) *
             (aux_sobolevNormRaw (1 / 2 : ℝ) f₂).toReal) := by
-  rw [uNorm, ite_eq_left rfl, eLpNorm_exponent_top]
+  obtain ⟨hsupp, htwo⟩ := aux_secondDualFunction_memLp_and_support D f₀ f₂
+    hf₀meas hf₂meas hf₀bound hf₂bound hf₀support
+  have hbound := aux_secondDualFunction_ae_bound D f₀ f₂
+    hf₀meas hf₂meas hf₀bound hf₂bound hf₀support
+  have hA : IsCompact D.A₁ := by
+    obtain ⟨a, b, _, h⟩ := D.hA₁
+    rw [h]
+    exact isCompact_Icc
+  have hone := aux_memLp_of_ae_bound_of_ae_support _ htwo.1 _ hbound D.A₁
+    hA.isClosed.measurableSet hA.measure_lt_top hsupp 1
+  rw [uNorm, ite_eq_left rfl,
+    aux_uniformityFourierSup_of_integrable (memLp_one_iff_integrable.mp hone), eLpNorm_exponent_top]
   apply eLpNormEssSup_le_of_ae_bound
   filter_upwards with ξ
   exact aux_normalized_secondDual_fourier_pointwise_bound D f₀ f₂ hf₀meas hf₂meas
@@ -3125,14 +3103,6 @@ lemma aux_normalized_ofReal_recover_scaled_middle
   exact congrArg ENNReal.ofReal
     (aux_normalized_recover_scaled_middle χ s hs f₀ f₁ f₂)
 
-/-- Scalar homogeneity of `u²`, stated without a finiteness hypothesis for
-the normalization step in `normalizedNonlinearSmoothing`. -/
-lemma aux_normalized_uNorm_two_smul (a : ℂ) (f : ℝ → ℂ) :
-    uNorm 2 (a • f) = ENNReal.ofReal ‖a‖ * uNorm 2 f := by
-  simp only [uNorm]
-  rw [aux_fourier_smul, eLpNorm_const_smul]
-  simp
-
 /-- Exponent bookkeeping when undoing the global normalization of the
 second-dual input in `normalizedNonlinearSmoothing`. -/
 lemma aux_normalized_scale_u2_power
@@ -3198,7 +3168,7 @@ lemma aux_normalized_secondDual_u2_scaled_bound
     hf₀bound hGone hf₂bound hf₀support hGsupport hf₂support
   have hGnorm : uNorm 2 G = S⁻¹ * uNorm 2 F := by
     dsimp [G]
-    rw [aux_normalized_uNorm_two_smul, norm_inv, Complex.norm_real,
+    rw [aux_uNorm_smul 2 le_rfl, norm_inv, Complex.norm_real,
       Real.norm_eq_abs, abs_of_pos hspos, ENNReal.ofReal_inv_of_pos hspos]
   have hu2' : ENNReal.ofReal (trilinearFormAbs D.χ f₀ G f₂) ≤
       ENNReal.ofReal (C_u2Control D.A₀ D.A₁ D.A₂ D.J D.χ) *
